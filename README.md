@@ -1,4 +1,4 @@
-# Discord Community Network Management Platform
+# Eurasia Bot
 
 Production TypeScript platform for managing a network of Discord communities with global
 moderation, raid/nuke protection, analytics, staff operations, tickets, verification, backups,
