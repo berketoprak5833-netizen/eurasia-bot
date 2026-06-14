@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: discord_network_bot
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      API_PORT: 3000
+      CORS_ORIGIN: http://localhost:3000
+      DASHBOARD_SESSION_SECRET: ci-secret-value-with-more-than-32-characters
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/discord_network_bot
+      DISCORD_CLIENT_ID: '123456789012345678'
+      DISCORD_GUILD_ID: '123456789012345678'
+      DISCORD_OAUTH_CLIENT_SECRET: ci-secret
+      DISCORD_OAUTH_REDIRECT_URI: http://localhost:3000/auth/discord/callback
+      DISCORD_TOKEN: ci-token
+      LOG_LEVEL: error
+      NODE_ENV: test
+      OWNER_IDS: '123456789012345678'
+      PUBLIC_URL: http://localhost:3000
+      REDIS_URL: redis://localhost:6379
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

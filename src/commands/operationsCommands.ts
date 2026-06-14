@@ -1,0 +1,213 @@
+import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+
+import type { RoleLevel } from '../generated/prisma/enums.js';
+import type { CommandDefinition } from '../types/command.js';
+import { replyEphemeral } from '../utils/responses.js';
+
+export const operationsCommands: readonly CommandDefinition[] = [
+  {
+    category: 'tickets',
+    cooldownSeconds: 10,
+    data: new SlashCommandBuilder()
+      .setName('ticket')
+      .setDescription('Manage support tickets.')
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('open')
+          .setDescription('Open a support ticket.')
+          .addStringOption((option) =>
+            option
+              .setName('subject')
+              .setDescription('Ticket subject.')
+              .setMaxLength(160)
+              .setRequired(true),
+          ),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand.setName('claim').setDescription('Claim the ticket in the current channel.'),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('close')
+          .setDescription('Close the ticket in the current channel.')
+          .addStringOption((option) =>
+            option
+              .setName('reason')
+              .setDescription('Close reason.')
+              .setMaxLength(500)
+              .setRequired(true),
+          ),
+      ),
+    async execute(interaction, context) {
+      const subcommand = interaction.options.getSubcommand();
+
+      if (!interaction.guild) {
+        await replyEphemeral(interaction, 'Tickets can only be managed inside a server.');
+        return;
+      }
+
+      if (subcommand === 'open') {
+        const result = await context.services.tickets.createTicket({
+          creatorDiscordId: interaction.user.id,
+          guild: interaction.guild,
+          subject: interaction.options.getString('subject', true),
+        });
+
+        await replyEphemeral(interaction, `Ticket opened: <#${result.channelId}>`);
+        return;
+      }
+
+      const member = await interaction.guild.members.fetch(interaction.user.id);
+      const canManageTickets = await context.services.roleSync.assertMemberRole(member, 'HELPER');
+
+      if (!canManageTickets) {
+        await replyEphemeral(interaction, 'You need the helper network role to manage tickets.');
+        return;
+      }
+
+      if (subcommand === 'claim') {
+        await context.services.tickets.claimTicket({
+          channelId: interaction.channelId,
+          guildId: interaction.guild.id,
+          staffDiscordId: interaction.user.id,
+        });
+        await replyEphemeral(interaction, 'Ticket claimed.');
+        return;
+      }
+
+      await context.services.tickets.closeTicket({
+        channelId: interaction.channelId,
+        closedByDiscordId: interaction.user.id,
+        guild: interaction.guild,
+        reason: interaction.options.getString('reason', true),
+      });
+      await replyEphemeral(interaction, 'Ticket closed.');
+    },
+  },
+  {
+    category: 'verification',
+    cooldownSeconds: 10,
+    data: new SlashCommandBuilder()
+      .setName('verify')
+      .setDescription('Complete member verification.')
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('start')
+          .setDescription('Start a captcha verification challenge.')
+          .addStringOption((option) =>
+            option
+              .setName('country')
+              .setDescription('Two-letter country code.')
+              .setMaxLength(2)
+              .setRequired(false),
+          ),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('answer')
+          .setDescription('Answer a captcha verification challenge.')
+          .addStringOption((option) =>
+            option.setName('attempt_id').setDescription('Attempt ID.').setRequired(true),
+          )
+          .addStringOption((option) =>
+            option.setName('answer').setDescription('Captcha answer.').setRequired(true),
+          ),
+      ),
+    async execute(interaction, context) {
+      if (!interaction.inCachedGuild()) {
+        await replyEphemeral(interaction, 'Verification can only be used inside a server.');
+        return;
+      }
+
+      const subcommand = interaction.options.getSubcommand();
+
+      if (subcommand === 'start') {
+        const countryCode = interaction.options.getString('country')?.toUpperCase();
+        const challenge = await context.services.verification.createChallenge({
+          countryCode,
+          discordId: interaction.user.id,
+          guildId: interaction.guildId,
+        });
+
+        await replyEphemeral(
+          interaction,
+          `Verification challenge: ${challenge.challenge}\nAttempt ID: ${challenge.id}`,
+        );
+        return;
+      }
+
+      const passed = await context.services.verification.verifyAnswer({
+        answer: interaction.options.getString('answer', true),
+        attemptId: interaction.options.getString('attempt_id', true),
+        member: interaction.member,
+      });
+
+      await replyEphemeral(interaction, passed ? 'Verification passed.' : 'Verification failed.');
+    },
+  },
+  {
+    category: 'roles',
+    cooldownSeconds: 10,
+    data: new SlashCommandBuilder()
+      .setName('rolesync')
+      .setDescription('Synchronize a staff role across mapped network servers.')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
+      .addUserOption((option) =>
+        option.setName('user').setDescription('Staff member to synchronize.').setRequired(true),
+      )
+      .addStringOption((option) =>
+        option
+          .setName('level')
+          .setDescription('Role hierarchy level.')
+          .setRequired(true)
+          .addChoices(
+            { name: 'Network Owner', value: 'NETWORK_OWNER' },
+            { name: 'Global Admin', value: 'GLOBAL_ADMIN' },
+            { name: 'Country Admin', value: 'COUNTRY_ADMIN' },
+            { name: 'Moderator', value: 'MODERATOR' },
+            { name: 'Helper', value: 'HELPER' },
+          ),
+      ),
+    requiredDiscordPermissions: [PermissionFlagsBits.ManageRoles],
+    requiredRole: 'GLOBAL_ADMIN',
+    async execute(interaction, context) {
+      const user = interaction.options.getUser('user', true);
+      const synced = await context.services.roleSync.syncStaffRole({
+        client: context.client,
+        level: interaction.options.getString('level', true) as RoleLevel,
+        sourceGuildId: interaction.guildId ?? 'unknown',
+        userDiscordId: user.id,
+      });
+
+      await replyEphemeral(interaction, `Role sync completed in ${synced} servers.`);
+    },
+  },
+  {
+    category: 'backups',
+    cooldownSeconds: 60,
+    data: new SlashCommandBuilder()
+      .setName('backup')
+      .setDescription('Create a server backup.')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('create')
+          .setDescription('Back up channels, roles, permissions, emojis, and settings.'),
+      ),
+    requiredDiscordPermissions: [PermissionFlagsBits.Administrator],
+    requiredRole: 'COUNTRY_ADMIN',
+    async execute(interaction, context) {
+      if (!interaction.guild) {
+        await replyEphemeral(interaction, 'Backups can only be created inside a server.');
+        return;
+      }
+
+      const backupId = await context.services.backups.createBackup({
+        createdByDiscordId: interaction.user.id,
+        guild: interaction.guild,
+      });
+
+      await replyEphemeral(interaction, `Backup created: ${backupId}`);
+    },
+  },
+];

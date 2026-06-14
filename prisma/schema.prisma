@@ -1,0 +1,405 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  engineType   = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ModerationStatus {
+  ACTIVE
+  LIFTED
+  EXPIRED
+}
+
+enum AppealStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TicketStatus {
+  OPEN
+  CLAIMED
+  CLOSED
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+  CANCELLED
+  FAILED
+}
+
+enum AnnouncementScope {
+  GLOBAL
+  COUNTRY
+  SERVER
+}
+
+enum StaffActionType {
+  GLOBAL_BAN
+  GLOBAL_UNBAN
+  GLOBAL_MUTE
+  WARNING
+  TICKET_CLAIM
+  TICKET_CLOSE
+  ANNOUNCEMENT
+  VERIFICATION_REVIEW
+  ANTI_RAID_RESPONSE
+  ANTI_NUKE_RESPONSE
+}
+
+enum AuditAction {
+  COMMAND_EXECUTED
+  GLOBAL_BAN_CREATED
+  GLOBAL_BAN_LIFTED
+  GLOBAL_MUTE_CREATED
+  WARNING_CREATED
+  BLACKLIST_CREATED
+  APPEAL_UPDATED
+  TICKET_CREATED
+  TICKET_CLAIMED
+  TICKET_CLOSED
+  ANNOUNCEMENT_SENT
+  VERIFICATION_ATTEMPT
+  ROLE_SYNCED
+  SERVER_BACKUP_CREATED
+  ANTI_RAID_TRIGGERED
+  ANTI_NUKE_TRIGGERED
+  DASHBOARD_LOGIN
+  CONFIG_UPDATED
+}
+
+enum BackupStatus {
+  CREATED
+  RESTORE_STARTED
+  RESTORED
+  FAILED
+}
+
+enum VerificationStatus {
+  PENDING
+  PASSED
+  FAILED
+  EXPIRED
+}
+
+enum RoleLevel {
+  NETWORK_OWNER
+  GLOBAL_ADMIN
+  COUNTRY_ADMIN
+  MODERATOR
+  HELPER
+}
+
+model User {
+  id               String    @id @default(cuid())
+  discordId        String    @unique
+  username         String?
+  displayName      String?
+  countryCode      String?
+  avatarUrl        String?
+  riskScore        Int       @default(0)
+  isBlacklisted    Boolean   @default(false)
+  lastSeenAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([countryCode])
+  @@index([riskScore])
+  @@map("users")
+}
+
+model Server {
+  id          String    @id @default(cuid())
+  guildId     String    @unique
+  name        String
+  countryCode String?
+  isMain      Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  ownerId     String?
+  joinedAt    DateTime?
+  leftAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([countryCode])
+  @@index([isMain])
+  @@map("servers")
+}
+
+model GlobalBan {
+  id                 String           @id @default(cuid())
+  targetDiscordId    String
+  moderatorDiscordId String
+  sourceGuildId      String?
+  reason             String
+  evidenceUrl        String?
+  status             ModerationStatus @default(ACTIVE)
+  expiresAt          DateTime?
+  liftedAt           DateTime?
+  liftedByDiscordId  String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([targetDiscordId, status])
+  @@index([moderatorDiscordId])
+  @@index([sourceGuildId])
+  @@map("global_bans")
+}
+
+model GlobalMute {
+  id                 String           @id @default(cuid())
+  targetDiscordId    String
+  moderatorDiscordId String
+  sourceGuildId      String?
+  reason             String
+  status             ModerationStatus @default(ACTIVE)
+  expiresAt          DateTime?
+  liftedAt           DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([targetDiscordId, status])
+  @@index([sourceGuildId])
+  @@map("global_mutes")
+}
+
+model Warning {
+  id                 String    @id @default(cuid())
+  targetDiscordId    String
+  moderatorDiscordId String
+  guildId            String?
+  reason             String
+  weight             Int       @default(1)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([targetDiscordId])
+  @@index([moderatorDiscordId])
+  @@index([guildId])
+  @@map("warnings")
+}
+
+model GlobalBlacklist {
+  id                 String    @id @default(cuid())
+  targetDiscordId    String
+  moderatorDiscordId String
+  reason             String
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([targetDiscordId, active])
+  @@map("global_blacklists")
+}
+
+model Appeal {
+  id              String       @id @default(cuid())
+  targetDiscordId String
+  moderationId    String?
+  moderationType  String
+  status          AppealStatus @default(PENDING)
+  message         String
+  response        String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([targetDiscordId, status])
+  @@map("appeals")
+}
+
+model ModeratorNote {
+  id              String    @id @default(cuid())
+  targetDiscordId String
+  authorDiscordId String
+  guildId         String?
+  note            String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([targetDiscordId])
+  @@map("moderator_notes")
+}
+
+model TicketCategory {
+  id          String   @id @default(cuid())
+  guildId     String
+  name        String
+  description String?
+  channelId   String?
+  autoCloseHours Int   @default(72)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([guildId, name])
+  @@map("ticket_categories")
+}
+
+model Ticket {
+  id                 String       @id @default(cuid())
+  guildId            String
+  channelId          String?      @unique
+  categoryId         String?
+  creatorDiscordId   String
+  claimedByDiscordId String?
+  status             TicketStatus @default(OPEN)
+  subject            String
+  transcriptUrl      String?
+  closedReason       String?
+  closedAt           DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([guildId, status])
+  @@index([creatorDiscordId])
+  @@map("tickets")
+}
+
+model StaffActivity {
+  id             String          @id @default(cuid())
+  staffDiscordId String
+  guildId        String?
+  actionType     StaffActionType
+  targetId       String?
+  points         Int             @default(1)
+  metadata       Json?
+  createdAt      DateTime        @default(now())
+
+  @@index([staffDiscordId, createdAt])
+  @@index([guildId])
+  @@map("staff_activity")
+}
+
+model AnalyticsEvent {
+  id              String   @id @default(cuid())
+  guildId         String
+  discordId       String?
+  countryCode     String?
+  eventType       String
+  metadata        Json?
+  occurredAt      DateTime @default(now())
+
+  @@index([guildId, eventType, occurredAt])
+  @@index([countryCode, occurredAt])
+  @@map("analytics_events")
+}
+
+model AnalyticsSnapshot {
+  id             String   @id @default(cuid())
+  guildId        String
+  countryCode    String?
+  memberCount    Int
+  missingMembers Int      @default(0)
+  growthRate     Float    @default(0)
+  capturedAt     DateTime @default(now())
+
+  @@index([guildId, capturedAt])
+  @@index([countryCode, capturedAt])
+  @@map("analytics_snapshots")
+}
+
+model AuditLog {
+  id              String      @id @default(cuid())
+  action          AuditAction
+  actorDiscordId  String?
+  targetDiscordId String?
+  guildId         String?
+  ipAddress       String?
+  userAgent       String?
+  metadata        Json?
+  createdAt       DateTime    @default(now())
+
+  @@index([action, createdAt])
+  @@index([guildId, createdAt])
+  @@index([actorDiscordId, createdAt])
+  @@map("audit_logs")
+}
+
+model Announcement {
+  id                 String             @id @default(cuid())
+  title              String
+  content            String
+  embed              Json?
+  poll               Json?
+  scope              AnnouncementScope  @default(GLOBAL)
+  countryCode        String?
+  guildId            String?
+  status             AnnouncementStatus @default(DRAFT)
+  scheduledFor       DateTime?
+  sentAt             DateTime?
+  createdByDiscordId String
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([status, scheduledFor])
+  @@index([scope, countryCode])
+  @@map("announcements")
+}
+
+model Configuration {
+  id        String   @id @default(cuid())
+  guildId   String
+  key       String
+  value     Json
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, key])
+  @@map("configurations")
+}
+
+model Backup {
+  id                 String       @id @default(cuid())
+  guildId            String
+  createdByDiscordId String
+  status             BackupStatus @default(CREATED)
+  channels           Json
+  roles              Json
+  permissions        Json
+  emojis             Json
+  settings           Json
+  createdAt          DateTime     @default(now())
+  restoredAt         DateTime?
+
+  @@index([guildId, createdAt])
+  @@map("backups")
+}
+
+model RoleSyncMapping {
+  id        String    @id @default(cuid())
+  guildId   String
+  roleId    String
+  level     RoleLevel
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([guildId, roleId])
+  @@index([level])
+  @@map("role_sync_mappings")
+}
+
+model VerificationAttempt {
+  id              String             @id @default(cuid())
+  guildId         String
+  discordId       String
+  countryCode     String?
+  challenge       String
+  expectedAnswer  String
+  status          VerificationStatus @default(PENDING)
+  expiresAt       DateTime
+  createdAt       DateTime           @default(now())
+  completedAt     DateTime?
+
+  @@index([guildId, discordId, status])
+  @@map("verification_attempts")
+}
+
