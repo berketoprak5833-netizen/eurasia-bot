@@ -1,6 +1,11 @@
 import process from 'node:process';
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  process.env.DATABASE_PRIVATE_URL ??
+  process.env.POSTGRES_URL ??
+  process.env.POSTGRES_PRISMA_URL ??
+  process.env.POSTGRESQL_URL;
 
 function fail(lines) {
   process.stderr.write(`${lines.join('\n')}\n`);
@@ -10,8 +15,9 @@ function fail(lines) {
 if (!databaseUrl) {
   fail([
     'DATABASE_URL is missing.',
-    'In Railway, open the BOT/APP service variables and set:',
+    'In Railway, open the BOT/APP service variables and set one of these:',
     'DATABASE_URL=${{Postgres.DATABASE_URL}}',
+    'DATABASE_PRIVATE_URL=${{Postgres.DATABASE_PRIVATE_URL}}',
     'If your database service has another name, use that name instead.',
   ]);
 }
