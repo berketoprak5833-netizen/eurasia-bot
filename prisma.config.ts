@@ -6,6 +6,12 @@ const localDatabaseUrl = 'postgresql://postgres:postgres@localhost:5432/discord_
 
 function getDatabaseUrl(): string {
   if (process.env.DATABASE_URL) {
+    if (process.env.NODE_ENV === 'production' && process.env.DATABASE_URL.includes('localhost')) {
+      throw new Error(
+        'DATABASE_URL points to localhost. In Railway, set DATABASE_URL to the PostgreSQL service reference, for example ${{Postgres.DATABASE_URL}}.',
+      );
+    }
+
     return process.env.DATABASE_URL;
   }
 
