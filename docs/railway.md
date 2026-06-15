@@ -11,7 +11,6 @@ Set these variables on the service:
 ```text
 DATABASE_URL=${{Postgres.DATABASE_URL}}
 REDIS_URL=${{Redis.REDIS_URL}}
-PORT=${{PORT}}
 DISCORD_TOKEN=
 DISCORD_CLIENT_ID=
 DISCORD_GUILD_ID=
@@ -25,5 +24,15 @@ DASHBOARD_SESSION_SECRET=
 LOG_LEVEL=info
 NODE_ENV=production
 ```
+
+If your Railway database services are named differently, use those exact names in the reference
+variables. For example, a service named `PostgreSQL` may need:
+
+```text
+DATABASE_URL=${{PostgreSQL.DATABASE_URL}}
+```
+
+Do not set `DATABASE_URL` to `localhost`. In Railway, `localhost` means inside the bot container,
+not the PostgreSQL service.
 
 The Docker start command runs `prisma migrate deploy` before launching the compiled app.

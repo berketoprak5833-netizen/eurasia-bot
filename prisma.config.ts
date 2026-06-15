@@ -2,14 +2,28 @@ import 'dotenv/config';
 
 import { defineConfig } from 'prisma/config';
 
+const localDatabaseUrl = 'postgresql://postgres:postgres@localhost:5432/discord_network_bot';
+
+function getDatabaseUrl(): string {
+  if (process.env.DATABASE_URL) {
+    return process.env.DATABASE_URL;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'DATABASE_URL is missing. In Railway, add PostgreSQL and set DATABASE_URL to the PostgreSQL DATABASE_URL reference variable.',
+    );
+  }
+
+  return localDatabaseUrl;
+}
+
 export default defineConfig({
   schema: './prisma/schema.prisma',
   migrations: {
     path: './prisma/migrations',
   },
   datasource: {
-    url:
-      process.env.DATABASE_URL ??
-      'postgresql://postgres:postgres@localhost:5432/discord_network_bot',
+    url: getDatabaseUrl(),
   },
 });
