@@ -27,17 +27,26 @@ const csvList = z.preprocess(
   z.array(z.string().regex(/^\d{17,20}$/)),
 );
 
+const booleanFlag = z.preprocess((value) => {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
+}, z.boolean().default(true));
+
 const environmentSchema = z.object({
   API_PORT: z.coerce.number().int().positive().optional(),
   CORS_ORIGIN: z.string().url().default('http://localhost:3000'),
-  DASHBOARD_SESSION_SECRET: z.string().min(32),
+  DASHBOARD_SESSION_SECRET: optionalString,
   DATABASE_PRIVATE_URL: optionalUrl,
   DATABASE_URL: optionalUrl,
   DISCORD_CLIENT_ID: z.string().regex(/^\d{17,20}$/),
   DISCORD_GUILD_ID: optionalString,
-  DISCORD_OAUTH_CLIENT_SECRET: z.string().min(1),
-  DISCORD_OAUTH_REDIRECT_URI: z.string().url(),
+  DISCORD_OAUTH_CLIENT_SECRET: optionalString,
+  DISCORD_OAUTH_REDIRECT_URI: optionalUrl,
   DISCORD_TOKEN: z.string().min(1),
+  ENABLE_DASHBOARD: booleanFlag,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   MAIN_GUILD_ID: optionalString,
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -59,6 +68,9 @@ export interface AppConfig {
     readonly port: number;
     readonly publicUrl: string;
   };
+  readonly dashboard: {
+    readonly enabled: boolean;
+  };
   readonly database: {
     readonly url: string;
   };
@@ -66,8 +78,8 @@ export interface AppConfig {
     readonly clientId: string;
     readonly guildId: string | undefined;
     readonly mainGuildId: string | undefined;
-    readonly oauthClientSecret: string;
-    readonly oauthRedirectUri: string;
+    readonly oauthClientSecret: string | undefined;
+    readonly oauthRedirectUri: string | undefined;
     readonly ownerIds: readonly string[];
     readonly token: string;
   };
@@ -77,7 +89,7 @@ export interface AppConfig {
     readonly url: string;
   };
   readonly security: {
-    readonly dashboardSessionSecret: string;
+    readonly dashboardSessionSecret: string | undefined;
   };
 }
 
@@ -107,11 +119,28 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
     throw new Error('DATABASE_URL points to localhost. Use the Railway PostgreSQL URL instead.');
   }
 
+  if (parsed.ENABLE_DASHBOARD) {
+    if (!parsed.DISCORD_OAUTH_CLIENT_SECRET || !parsed.DISCORD_OAUTH_REDIRECT_URI) {
+      throw new Error(
+        'Dashboard is enabled, so DISCORD_OAUTH_CLIENT_SECRET and DISCORD_OAUTH_REDIRECT_URI are required.',
+      );
+    }
+
+    if (!parsed.DASHBOARD_SESSION_SECRET || parsed.DASHBOARD_SESSION_SECRET.length < 32) {
+      throw new Error(
+        'Dashboard is enabled, so DASHBOARD_SESSION_SECRET must be at least 32 characters.',
+      );
+    }
+  }
+
   return {
     api: {
       corsOrigin: parsed.CORS_ORIGIN,
       port: parsed.API_PORT ?? parsed.PORT ?? 3000,
       publicUrl: parsed.PUBLIC_URL,
+    },
+    dashboard: {
+      enabled: parsed.ENABLE_DASHBOARD,
     },
     database: {
       url: databaseUrl,

@@ -14,7 +14,7 @@ export function requireDashboardSession(auth: AuthService, config: AppConfig) {
   return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
     const sessionId = verifySignedValue(
       request.cookies?.dashboard_session as string | undefined,
-      config.security.dashboardSessionSecret,
+      getDashboardSessionSecret(config),
     );
     const session = await auth.getSession(sessionId);
 
@@ -31,4 +31,12 @@ export function requireDashboardSession(auth: AuthService, config: AppConfig) {
     request.dashboardSession = session;
     next();
   };
+}
+
+function getDashboardSessionSecret(config: AppConfig): string {
+  if (!config.security.dashboardSessionSecret) {
+    throw new Error('Dashboard session secret is not configured.');
+  }
+
+  return config.security.dashboardSessionSecret;
 }

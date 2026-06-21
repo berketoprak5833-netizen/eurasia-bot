@@ -1,0 +1,66 @@
+# Quaxly Deployment
+
+Quaxly is Discord bot hosting. Use it for the bot process, and use external managed services for
+PostgreSQL and Redis.
+
+## Recommended Setup
+
+- Quaxly: runs the Discord bot.
+- Neon or Supabase: PostgreSQL database.
+- Upstash or another managed Redis provider: Redis URL.
+
+The free Quaxly tier lists 512 MB RAM, so run bot-only mode:
+
+```text
+ENABLE_DASHBOARD=false
+NODE_OPTIONS=--max-old-space-size=384
+```
+
+## Quaxly Commands
+
+Build command:
+
+```bash
+npm install && npm run build
+```
+
+Start command:
+
+```bash
+npm run quaxly:start
+```
+
+## Required Variables
+
+```text
+NODE_ENV=production
+LOG_LEVEL=info
+ENABLE_DASHBOARD=false
+NODE_OPTIONS=--max-old-space-size=384
+
+DISCORD_TOKEN=
+DISCORD_CLIENT_ID=
+DISCORD_GUILD_ID=
+MAIN_GUILD_ID=
+OWNER_IDS=
+
+DATABASE_URL=
+REDIS_URL=
+```
+
+`DATABASE_URL` must be a real PostgreSQL URL, not localhost. `REDIS_URL` must be a real Redis URL,
+not localhost.
+
+## Optional Dashboard
+
+Leave the dashboard disabled on Quaxly unless Quaxly gives you a public web URL for this app. If you
+turn it back on, add:
+
+```text
+ENABLE_DASHBOARD=true
+DISCORD_OAUTH_CLIENT_SECRET=
+DISCORD_OAUTH_REDIRECT_URI=https://your-public-url/auth/discord/callback
+PUBLIC_URL=https://your-public-url
+CORS_ORIGIN=https://your-public-url
+DASHBOARD_SESSION_SECRET=
+```

@@ -83,3 +83,4 @@ Dashboard:
 - [Installation](docs/installation.md)
 - [Architecture](docs/architecture.md)
 - [Railway deployment](docs/railway.md)
+- [Quaxly deployment](docs/quaxly.md)

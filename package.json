@@ -14,6 +14,7 @@
     "db:migrate": "node scripts/require-database-url.mjs && prisma migrate deploy",
     "db:dev": "prisma migrate dev",
     "commands:register": "tsx scripts/register-commands.ts",
+    "quaxly:start": "npm run db:migrate && npm start",
     "prebuild": "prisma generate",
     "build": "tsc -p tsconfig.json",
     "check": "prisma generate && tsc -p tsconfig.json --noEmit",

@@ -13,9 +13,8 @@ const prisma = createPrismaClient(config.database.url, logger);
 const redis = createRedisClient(config.redis.url, logger);
 const services = createServices({ config, logger, prisma, redis });
 const bot = createBot({ config, logger, prisma, redis, services });
-const api = createApiServer({ client: bot.client, config, logger, services });
 
-const processes: readonly ManagedProcess[] = [
+const processes: ManagedProcess[] = [
   {
     name: 'database',
     async start() {
@@ -29,8 +28,11 @@ const processes: readonly ManagedProcess[] = [
     },
   },
   { name: 'bot', start: () => bot.start(), stop: () => bot.stop() },
-  api,
 ];
+
+if (config.dashboard.enabled) {
+  processes.push(createApiServer({ client: bot.client, config, logger, services }));
+}
 
 registerProcessLifecycle(processes, logger);
 

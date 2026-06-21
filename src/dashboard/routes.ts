@@ -8,22 +8,20 @@ import type { ApiServerDependencies } from '../api/server.js';
 import { escapeHtml, renderLayout, renderTable } from './html.js';
 
 export function attachDashboardRoutes(app: Express, dependencies: ApiServerDependencies): void {
+  const sessionSecret = getDashboardSessionSecret(dependencies.config);
+
   app.get('/', (_request: Request, response: Response) => {
     response.redirect('/dashboard');
   });
 
   app.get('/auth/discord', (_request: Request, response: Response) => {
     const state = randomUUID();
-    response.cookie(
-      'discord_oauth_state',
-      signValue(state, dependencies.config.security.dashboardSessionSecret),
-      {
-        httpOnly: true,
-        maxAge: 10 * 60_000,
-        sameSite: 'lax',
-        secure: dependencies.config.env === 'production',
-      },
-    );
+    response.cookie('discord_oauth_state', signValue(state, sessionSecret), {
+      httpOnly: true,
+      maxAge: 10 * 60_000,
+      sameSite: 'lax',
+      secure: dependencies.config.env === 'production',
+    });
     response.redirect(dependencies.services.auth.getAuthorizationUrl(state));
   });
 
@@ -32,7 +30,7 @@ export function attachDashboardRoutes(app: Express, dependencies: ApiServerDepen
     const state = typeof request.query.state === 'string' ? request.query.state : undefined;
     const expectedState = verifySignedValue(
       request.cookies?.discord_oauth_state as string | undefined,
-      dependencies.config.security.dashboardSessionSecret,
+      sessionSecret,
     );
 
     if (!code || !state || state !== expectedState) {
@@ -47,23 +45,19 @@ export function attachDashboardRoutes(app: Express, dependencies: ApiServerDepen
     });
 
     response.clearCookie('discord_oauth_state');
-    response.cookie(
-      'dashboard_session',
-      signValue(sessionId, dependencies.config.security.dashboardSessionSecret),
-      {
-        httpOnly: true,
-        maxAge: 86_400_000,
-        sameSite: 'lax',
-        secure: dependencies.config.env === 'production',
-      },
-    );
+    response.cookie('dashboard_session', signValue(sessionId, sessionSecret), {
+      httpOnly: true,
+      maxAge: 86_400_000,
+      sameSite: 'lax',
+      secure: dependencies.config.env === 'production',
+    });
     response.redirect('/dashboard');
   });
 
   app.get('/logout', async (request: Request, response: Response) => {
     const sessionId = verifySignedValue(
       request.cookies?.dashboard_session as string | undefined,
-      dependencies.config.security.dashboardSessionSecret,
+      sessionSecret,
     );
 
     if (sessionId) {
@@ -171,4 +165,12 @@ export function attachDashboardRoutes(app: Express, dependencies: ApiServerDepen
       );
     },
   );
+}
+
+function getDashboardSessionSecret(config: ApiServerDependencies['config']): string {
+  if (!config.security.dashboardSessionSecret) {
+    throw new Error('Dashboard session secret is not configured.');
+  }
+
+  return config.security.dashboardSessionSecret;
 }

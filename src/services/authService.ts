@@ -33,9 +33,10 @@ export class AuthService {
   ) {}
 
   public getAuthorizationUrl(state: string): string {
+    const dashboardConfig = this.requireDashboardConfig();
     const url = new URL('https://discord.com/oauth2/authorize');
-    url.searchParams.set('client_id', this.config.discord.clientId);
-    url.searchParams.set('redirect_uri', this.config.discord.oauthRedirectUri);
+    url.searchParams.set('client_id', dashboardConfig.clientId);
+    url.searchParams.set('redirect_uri', dashboardConfig.redirectUri);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', 'identify guilds');
     url.searchParams.set('state', state);
@@ -96,12 +97,13 @@ export class AuthService {
   }
 
   private async exchangeCode(code: string): Promise<DiscordTokenResponse> {
+    const dashboardConfig = this.requireDashboardConfig();
     const body = new URLSearchParams({
-      client_id: this.config.discord.clientId,
-      client_secret: this.config.discord.oauthClientSecret,
+      client_id: dashboardConfig.clientId,
+      client_secret: dashboardConfig.clientSecret,
       code,
       grant_type: 'authorization_code',
-      redirect_uri: this.config.discord.oauthRedirectUri,
+      redirect_uri: dashboardConfig.redirectUri,
     });
 
     const response = await fetch('https://discord.com/api/oauth2/token', {
@@ -127,5 +129,24 @@ export class AuthService {
     }
 
     return (await response.json()) as DiscordUserResponse;
+  }
+
+  private requireDashboardConfig(): {
+    readonly clientId: string;
+    readonly clientSecret: string;
+    readonly redirectUri: string;
+  } {
+    const clientSecret = this.config.discord.oauthClientSecret;
+    const redirectUri = this.config.discord.oauthRedirectUri;
+
+    if (!clientSecret || !redirectUri) {
+      throw new Error('Discord OAuth is not configured because the dashboard is disabled.');
+    }
+
+    return {
+      clientId: this.config.discord.clientId,
+      clientSecret,
+      redirectUri,
+    };
   }
 }
