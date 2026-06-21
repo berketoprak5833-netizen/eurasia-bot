@@ -7,7 +7,7 @@ Actions.
 
 ## Stack
 
-- Node.js 24 LTS
+- Node.js 22 or newer
 - TypeScript
 - Discord.js v14
 - PostgreSQL with Prisma ORM

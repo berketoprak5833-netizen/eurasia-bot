@@ -3,6 +3,8 @@
 Quaxly is Discord bot hosting. Use it for the bot process, and use external managed services for
 PostgreSQL and Redis.
 
+Use Node.js 22 or newer.
+
 ## Recommended Setup
 
 - Quaxly: runs the Discord bot.
