@@ -9,7 +9,7 @@ Use Node.js 22 or newer.
 
 - Quaxly: runs the Discord bot.
 - Neon or Supabase: PostgreSQL database.
-- Upstash or another managed Redis provider: Redis URL.
+- Upstash or another managed Redis provider: Redis.
 
 The free Quaxly tier lists 512 MB RAM, so run bot-only mode:
 
@@ -50,8 +50,20 @@ DATABASE_URL=
 REDIS_URL=
 ```
 
-`DATABASE_URL` must be a real PostgreSQL URL, not localhost. `REDIS_URL` must be a real Redis URL,
-not localhost.
+`DATABASE_URL` must be a real PostgreSQL URL, not localhost.
+
+For Redis, use either a normal Redis URL:
+
+```text
+REDIS_URL=
+```
+
+or Upstash REST variables:
+
+```text
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+```
 
 ## Optional Dashboard
 

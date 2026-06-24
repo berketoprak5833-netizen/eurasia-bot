@@ -58,6 +58,8 @@ const environmentSchema = z.object({
   PUBLIC_URL: z.string().url().default('http://localhost:3000'),
   REDIS_PRIVATE_URL: optionalUrl,
   REDIS_URL: optionalUrl,
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
+  UPSTASH_REDIS_REST_URL: optionalUrl,
 });
 
 export type RuntimeEnvironment = z.infer<typeof environmentSchema>['NODE_ENV'];
@@ -86,7 +88,9 @@ export interface AppConfig {
   readonly env: RuntimeEnvironment;
   readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
   readonly redis: {
-    readonly url: string;
+    readonly restToken: string | undefined;
+    readonly restUrl: string | undefined;
+    readonly url: string | undefined;
   };
   readonly security: {
     readonly dashboardSessionSecret: string | undefined;
@@ -103,13 +107,16 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
     parsed.POSTGRESQL_URL,
   );
   const redisUrl = firstUrl(parsed.REDIS_URL, parsed.REDIS_PRIVATE_URL);
+  const hasUpstashRest = Boolean(parsed.UPSTASH_REDIS_REST_URL && parsed.UPSTASH_REDIS_REST_TOKEN);
 
   if (!databaseUrl) {
     throw new Error('Missing PostgreSQL URL. Set DATABASE_URL in Railway app service variables.');
   }
 
-  if (!redisUrl) {
-    throw new Error('Missing Redis URL. Set REDIS_URL in Railway app service variables.');
+  if (!redisUrl && !hasUpstashRest) {
+    throw new Error(
+      'Missing Redis config. Set REDIS_URL or both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.',
+    );
   }
 
   if (
@@ -157,6 +164,8 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
     env: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL,
     redis: {
+      restToken: parsed.UPSTASH_REDIS_REST_TOKEN,
+      restUrl: parsed.UPSTASH_REDIS_REST_URL,
       url: redisUrl,
     },
     security: {

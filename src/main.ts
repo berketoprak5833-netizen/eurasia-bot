@@ -10,7 +10,7 @@ import { createLogger } from './utils/logger.js';
 const config = loadEnvironment();
 const logger = createLogger(config);
 const prisma = createPrismaClient(config.database.url, logger);
-const redis = createRedisClient(config.redis.url, logger);
+const redis = createRedisClient(config.redis, logger);
 const services = createServices({ config, logger, prisma, redis });
 const bot = createBot({ config, logger, prisma, redis, services });
 
