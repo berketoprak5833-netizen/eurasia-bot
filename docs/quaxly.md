@@ -32,6 +32,12 @@ Start command:
 npm run quaxly:start
 ```
 
+This start command runs database migrations, registers Discord slash commands, then starts the bot.
+
+If you set `DISCORD_GUILD_ID`, slash commands are registered to that one Discord server and usually
+appear almost instantly. If you leave `DISCORD_GUILD_ID` empty, commands are registered globally and
+Discord can take up to an hour to show them.
+
 ## Required Variables
 
 ```text
