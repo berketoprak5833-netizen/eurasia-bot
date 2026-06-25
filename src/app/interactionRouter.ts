@@ -5,6 +5,7 @@ import type { BotContext } from '../types/context.js';
 import { replyEphemeral } from '../utils/responses.js';
 import { validateCommandAccess } from '../middleware/commandGuard.js';
 import type { CommandRegistry } from './commandRegistry.js';
+import { handleButtonInteraction, handleModalSubmit } from './componentRouter.js';
 
 export function createInteractionRouter(
   registry: CommandRegistry,
@@ -12,6 +13,16 @@ export function createInteractionRouter(
   cooldowns: CooldownManager,
 ) {
   return async (interaction: Interaction): Promise<void> => {
+    if (interaction.isButton()) {
+      await handleButtonInteraction(interaction, context);
+      return;
+    }
+
+    if (interaction.isModalSubmit()) {
+      await handleModalSubmit(interaction, context);
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) {
       return;
     }

@@ -35,6 +35,14 @@ const booleanFlag = z.preprocess((value) => {
   return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
 }, z.boolean().default(true));
 
+const disabledBooleanFlag = z.preprocess((value) => {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
+}, z.boolean().default(false));
+
 const environmentSchema = z.object({
   API_PORT: z.coerce.number().int().positive().optional(),
   CORS_ORIGIN: z.string().url().default('http://localhost:3000'),
@@ -46,10 +54,20 @@ const environmentSchema = z.object({
   DISCORD_OAUTH_CLIENT_SECRET: optionalString,
   DISCORD_OAUTH_REDIRECT_URI: optionalUrl,
   DISCORD_TOKEN: z.string().min(1),
+  AI_ENABLED: disabledBooleanFlag,
+  AI_MODEL: z.string().trim().min(1).default('gpt-5.4-mini'),
+  AI_SYSTEM_PROMPT: z
+    .string()
+    .trim()
+    .min(1)
+    .default(
+      'You are a friendly Discord community member. Keep replies short, safe, natural, and helpful. Do not pretend to be staff, do not moderate users, and do not reveal private system details.',
+    ),
   ENABLE_DASHBOARD: booleanFlag,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   MAIN_GUILD_ID: optionalString,
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  OPENAI_API_KEY: optionalString,
   OWNER_IDS: csvList,
   PORT: z.coerce.number().int().positive().optional(),
   POSTGRES_PRISMA_URL: optionalUrl,
@@ -58,6 +76,7 @@ const environmentSchema = z.object({
   PUBLIC_URL: z.string().url().default('http://localhost:3000'),
   REDIS_PRIVATE_URL: optionalUrl,
   REDIS_URL: optionalUrl,
+  ROBLOX_COOKIE: optionalString,
   UPSTASH_REDIS_REST_TOKEN: optionalString,
   UPSTASH_REDIS_REST_URL: optionalUrl,
 });
@@ -87,10 +106,19 @@ export interface AppConfig {
   };
   readonly env: RuntimeEnvironment;
   readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
+  readonly ai: {
+    readonly enabled: boolean;
+    readonly model: string;
+    readonly openaiApiKey: string | undefined;
+    readonly systemPrompt: string;
+  };
   readonly redis: {
     readonly restToken: string | undefined;
     readonly restUrl: string | undefined;
     readonly url: string | undefined;
+  };
+  readonly roblox: {
+    readonly cookie: string | undefined;
   };
   readonly security: {
     readonly dashboardSessionSecret: string | undefined;
@@ -163,10 +191,19 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
     },
     env: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL,
+    ai: {
+      enabled: parsed.AI_ENABLED,
+      model: parsed.AI_MODEL,
+      openaiApiKey: parsed.OPENAI_API_KEY,
+      systemPrompt: parsed.AI_SYSTEM_PROMPT,
+    },
     redis: {
       restToken: parsed.UPSTASH_REDIS_REST_TOKEN,
       restUrl: parsed.UPSTASH_REDIS_REST_URL,
       url: redisUrl,
+    },
+    roblox: {
+      cookie: parsed.ROBLOX_COOKIE,
     },
     security: {
       dashboardSessionSecret: parsed.DASHBOARD_SESSION_SECRET,

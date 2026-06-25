@@ -34,6 +34,92 @@ export class RoleSyncService {
     return hasRequiredNetworkRole(await this.resolveMemberRole(member), required);
   }
 
+  public async setRoleMapping(input: {
+    readonly configuredByDiscordId: string;
+    readonly guildId: string;
+    readonly level: RoleLevel;
+    readonly roleId: string;
+  }): Promise<void> {
+    await this.prisma.roleSyncMapping.upsert({
+      create: {
+        guildId: input.guildId,
+        level: input.level,
+        roleId: input.roleId,
+      },
+      update: {
+        level: input.level,
+      },
+      where: {
+        guildId_roleId: {
+          guildId: input.guildId,
+          roleId: input.roleId,
+        },
+      },
+    });
+
+    await this.auditLogs.record({
+      action: 'STAFF_ROLE_CONFIGURED',
+      actorDiscordId: input.configuredByDiscordId,
+      guildId: input.guildId,
+      metadata: {
+        level: input.level,
+        roleId: input.roleId,
+      },
+    });
+  }
+
+  public async removeRoleMapping(input: {
+    readonly configuredByDiscordId: string;
+    readonly guildId: string;
+    readonly roleId: string;
+  }): Promise<boolean> {
+    const result = await this.prisma.roleSyncMapping.deleteMany({
+      where: {
+        guildId: input.guildId,
+        roleId: input.roleId,
+      },
+    });
+
+    if (result.count > 0) {
+      await this.auditLogs.record({
+        action: 'STAFF_ROLE_CONFIGURED',
+        actorDiscordId: input.configuredByDiscordId,
+        guildId: input.guildId,
+        metadata: {
+          removed: true,
+          roleId: input.roleId,
+        },
+      });
+    }
+
+    return result.count > 0;
+  }
+
+  public async listRoleMappings(guildId: string): Promise<
+    readonly {
+      readonly level: RoleLevel;
+      readonly roleId: string;
+    }[]
+  > {
+    return this.prisma.roleSyncMapping.findMany({
+      orderBy: [{ level: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        level: true,
+        roleId: true,
+      },
+      where: { guildId },
+    });
+  }
+
+  public async getGuildStaffRoleIds(guildId: string): Promise<readonly string[]> {
+    const mappings = await this.prisma.roleSyncMapping.findMany({
+      select: { roleId: true },
+      where: { guildId },
+    });
+
+    return mappings.map((mapping) => mapping.roleId);
+  }
+
   public async syncStaffRole(input: {
     readonly client: Client;
     readonly level: RoleLevel;

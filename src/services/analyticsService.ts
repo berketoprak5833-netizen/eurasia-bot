@@ -118,6 +118,53 @@ export class AnalyticsService {
     };
   }
 
+  public async listCountryServers(): Promise<
+    readonly {
+      readonly countryCode: string | null;
+      readonly guildId: string;
+      readonly isMain: boolean;
+      readonly memberCount: number | null;
+      readonly name: string;
+    }[]
+  > {
+    const servers = await this.prisma.server.findMany({
+      orderBy: [{ countryCode: 'asc' }, { name: 'asc' }],
+      select: {
+        countryCode: true,
+        guildId: true,
+        isMain: true,
+        name: true,
+      },
+      where: { isActive: true },
+    });
+
+    const latestSnapshots = await Promise.all(
+      servers.map((server) =>
+        this.prisma.analyticsSnapshot.findFirst({
+          orderBy: { capturedAt: 'desc' },
+          select: {
+            guildId: true,
+            memberCount: true,
+          },
+          where: { guildId: server.guildId },
+        }),
+      ),
+    );
+    const memberCounts = new Map(
+      latestSnapshots
+        .filter((snapshot): snapshot is NonNullable<typeof snapshot> => Boolean(snapshot))
+        .map((snapshot) => [snapshot.guildId, snapshot.memberCount]),
+    );
+
+    return servers.map((server) => ({
+      countryCode: server.countryCode,
+      guildId: server.guildId,
+      isMain: server.isMain,
+      memberCount: memberCounts.get(server.guildId) ?? null,
+      name: server.name,
+    }));
+  }
+
   public async findMissingMembers(
     client: Client,
     countryGuildId: string,

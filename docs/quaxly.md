@@ -71,6 +71,28 @@ UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 ```
 
+## Optional AI Chat
+
+Leave this off until you have an OpenAI API key:
+
+```text
+AI_ENABLED=false
+OPENAI_API_KEY=
+AI_MODEL=gpt-5.4-mini
+```
+
+After setting these, use `/ai enable` in Discord to choose the exact channel where the bot may talk.
+
+## Optional Roblox Group Actions
+
+Roblox verification works without a Roblox cookie. Kicking or demoting Roblox group members requires:
+
+```text
+ROBLOX_COOKIE=
+```
+
+Use a dedicated Roblox group-management account, not your personal main account.
+
 ## Optional Dashboard
 
 Leave the dashboard disabled on Quaxly unless Quaxly gives you a public web URL for this app. If you

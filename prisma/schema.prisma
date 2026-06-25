@@ -48,8 +48,11 @@ enum StaffActionType {
   WARNING
   TICKET_CLAIM
   TICKET_CLOSE
+  APPLICATION_REVIEW
   ANNOUNCEMENT
+  QOTD_POST
   VERIFICATION_REVIEW
+  ROBLOX_GROUP_ACTION
   ANTI_RAID_RESPONSE
   ANTI_NUKE_RESPONSE
 }
@@ -65,7 +68,16 @@ enum AuditAction {
   TICKET_CREATED
   TICKET_CLAIMED
   TICKET_CLOSED
+  APPLICATION_PANEL_SENT
+  APPLICATION_SUBMITTED
+  APPLICATION_REVIEWED
   ANNOUNCEMENT_SENT
+  QOTD_POSTED
+  STAFF_ROLE_CONFIGURED
+  AI_CHANNEL_CONFIGURED
+  ROBLOX_ACCOUNT_LINKED
+  ROBLOX_GROUP_BOUND
+  ROBLOX_GROUP_ACTION
   VERIFICATION_ATTEMPT
   ROLE_SYNCED
   SERVER_BACKUP_CREATED
@@ -95,6 +107,34 @@ enum RoleLevel {
   COUNTRY_ADMIN
   MODERATOR
   HELPER
+}
+
+enum ApplicationSubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum QotdStatus {
+  OPEN
+  CLOSED
+}
+
+enum RobloxVerificationStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+}
+
+enum RobloxActionType {
+  KICK
+  DEMOTE
+}
+
+enum RobloxActionStatus {
+  REQUESTED
+  COMPLETED
+  FAILED
 }
 
 model User {
@@ -263,6 +303,40 @@ model Ticket {
   @@map("tickets")
 }
 
+model ApplicationTemplate {
+  id                 String   @id @default(cuid())
+  guildId            String
+  name               String
+  description        String
+  questions          Json
+  reviewChannelId    String?
+  isActive           Boolean  @default(true)
+  createdByDiscordId String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([guildId, isActive])
+  @@map("application_templates")
+}
+
+model ApplicationSubmission {
+  id                  String                      @id @default(cuid())
+  guildId             String
+  templateId          String
+  applicantDiscordId  String
+  answers             Json
+  status              ApplicationSubmissionStatus @default(PENDING)
+  reviewedByDiscordId String?
+  reviewNote          String?
+  reviewedAt          DateTime?
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+
+  @@index([guildId, status])
+  @@index([applicantDiscordId, createdAt])
+  @@map("application_submissions")
+}
+
 model StaffActivity {
   id             String          @id @default(cuid())
   staffDiscordId String
@@ -344,6 +418,24 @@ model Announcement {
   @@map("announcements")
 }
 
+model QotdQuestion {
+  id                 String     @id @default(cuid())
+  guildId            String
+  channelId          String
+  messageId          String?
+  question           String
+  status             QotdStatus @default(OPEN)
+  createdByDiscordId String
+  closedByDiscordId  String?
+  closedAt           DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@index([guildId, status])
+  @@index([channelId, createdAt])
+  @@map("qotd_questions")
+}
+
 model Configuration {
   id        String   @id @default(cuid())
   guildId   String
@@ -387,6 +479,86 @@ model RoleSyncMapping {
   @@map("role_sync_mappings")
 }
 
+model AiChannelSetting {
+  id                 String   @id @default(cuid())
+  guildId            String
+  channelId          String
+  enabled            Boolean  @default(true)
+  persona            String
+  cooldownSeconds    Int      @default(60)
+  createdByDiscordId String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([guildId, channelId])
+  @@index([guildId, enabled])
+  @@map("ai_channel_settings")
+}
+
+model RobloxAccountLink {
+  id             String   @id @default(cuid())
+  discordId      String   @unique
+  robloxUserId   String   @unique
+  robloxUsername String
+  verifiedAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([robloxUsername])
+  @@map("roblox_account_links")
+}
+
+model RobloxVerificationChallenge {
+  id             String                    @id @default(cuid())
+  guildId        String
+  discordId      String
+  robloxUserId   String
+  robloxUsername String
+  code           String
+  status         RobloxVerificationStatus  @default(PENDING)
+  expiresAt      DateTime
+  createdAt      DateTime                  @default(now())
+  completedAt    DateTime?
+
+  @@index([guildId, discordId, status])
+  @@index([robloxUserId, status])
+  @@map("roblox_verification_challenges")
+}
+
+model RobloxGroupBinding {
+  id                 String    @id @default(cuid())
+  guildId            String
+  groupId            String
+  groupName          String?
+  minimumRole        RoleLevel @default(GLOBAL_ADMIN)
+  createdByDiscordId String
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([guildId, groupId])
+  @@index([guildId])
+  @@map("roblox_group_bindings")
+}
+
+model RobloxModerationAction {
+  id                 String              @id @default(cuid())
+  guildId            String
+  groupId            String
+  actionType         RobloxActionType
+  status             RobloxActionStatus  @default(REQUESTED)
+  moderatorDiscordId String
+  targetDiscordId    String?
+  robloxUserId       String
+  reason             String?
+  errorMessage       String?
+  createdAt          DateTime            @default(now())
+  completedAt        DateTime?
+
+  @@index([guildId, createdAt])
+  @@index([robloxUserId, createdAt])
+  @@map("roblox_moderation_actions")
+}
+
 model VerificationAttempt {
   id              String             @id @default(cuid())
   guildId         String
@@ -402,4 +574,3 @@ model VerificationAttempt {
   @@index([guildId, discordId, status])
   @@map("verification_attempts")
 }
-

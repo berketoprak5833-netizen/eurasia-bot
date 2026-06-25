@@ -1,7 +1,17 @@
-import type { ChatInputCommandInteraction, InteractionReplyOptions } from 'discord.js';
+import type {
+  ButtonInteraction,
+  ChatInputCommandInteraction,
+  InteractionReplyOptions,
+  ModalSubmitInteraction,
+} from 'discord.js';
+
+type EphemeralInteraction =
+  | ButtonInteraction
+  | ChatInputCommandInteraction
+  | ModalSubmitInteraction;
 
 export async function replyEphemeral(
-  interaction: ChatInputCommandInteraction,
+  interaction: EphemeralInteraction,
   options: string | InteractionReplyOptions,
 ): Promise<void> {
   const payload: InteractionReplyOptions =

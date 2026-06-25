@@ -1,6 +1,16 @@
-import { ChannelType, PermissionFlagsBits, type Guild } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  EmbedBuilder,
+  PermissionFlagsBits,
+  type Guild,
+  type OverwriteResolvable,
+} from 'discord.js';
 
 import type { DatabaseClient } from '../database/prisma.js';
+import { customIds } from '../utils/customIds.js';
 import type { AuditLogService } from './auditLogService.js';
 import type { StaffService } from './staffService.js';
 
@@ -15,23 +25,39 @@ export class TicketService {
     readonly creatorDiscordId: string;
     readonly guild: Guild;
     readonly subject: string;
+    readonly details?: string;
   }): Promise<{ readonly channelId: string; readonly ticketId: string }> {
+    const staffRoleIds = await this.prisma.roleSyncMapping.findMany({
+      select: { roleId: true },
+      where: { guildId: input.guild.id },
+    });
+    const permissionOverwrites: OverwriteResolvable[] = [
+      {
+        deny: [PermissionFlagsBits.ViewChannel],
+        id: input.guild.roles.everyone,
+      },
+      {
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+        ],
+        id: input.creatorDiscordId,
+      },
+      ...staffRoleIds.map((mapping) => ({
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageMessages,
+        ],
+        id: mapping.roleId,
+      })),
+    ];
+
     const channel = await input.guild.channels.create({
       name: `ticket-${input.creatorDiscordId.slice(-6)}`,
-      permissionOverwrites: [
-        {
-          deny: [PermissionFlagsBits.ViewChannel],
-          id: input.guild.roles.everyone,
-        },
-        {
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages,
-            PermissionFlagsBits.ReadMessageHistory,
-          ],
-          id: input.creatorDiscordId,
-        },
-      ],
+      permissionOverwrites,
       topic: `Ticket opened by ${input.creatorDiscordId}: ${input.subject}`,
       type: ChannelType.GuildText,
     });
@@ -43,6 +69,31 @@ export class TicketService {
         guildId: input.guild.id,
         subject: input.subject,
       },
+    });
+
+    const embed = new EmbedBuilder()
+      .setTitle(input.subject)
+      .setDescription(input.details ?? 'A staff member will be with you soon.')
+      .setColor(0x2f80ed)
+      .addFields({ name: 'Opened by', value: `<@${input.creatorDiscordId}>`, inline: true })
+      .setFooter({ text: `Ticket ID: ${ticket.id}` })
+      .setTimestamp();
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(customIds.ticketClaim)
+        .setLabel('Claim')
+        .setStyle(ButtonStyle.Primary),
+      new ButtonBuilder()
+        .setCustomId(customIds.ticketCloseOpen)
+        .setLabel('Close')
+        .setStyle(ButtonStyle.Danger),
+    );
+
+    await channel.send({
+      content: `<@${input.creatorDiscordId}>`,
+      embeds: [embed],
+      components: [row],
+      allowedMentions: { users: [input.creatorDiscordId] },
     });
 
     await this.auditLogs.record({

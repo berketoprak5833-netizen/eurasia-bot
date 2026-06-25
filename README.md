@@ -48,15 +48,21 @@ Analytics:
 - `/countrystats`
 - `/missingmembers`
 - `/networkstats`
+- `/countries`
 
 Staff and operations:
 
 - `/staffstats`
 - `/staffleaderboard`
+- `/staffroles`
 - `/ticket`
+- `/application`
+- `/qotd`
 - `/verify`
 - `/rolesync`
 - `/backup`
+- `/roblox`
+- `/ai`
 
 ## Runtime Services
 

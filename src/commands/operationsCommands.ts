@@ -1,7 +1,17 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  EmbedBuilder,
+  PermissionFlagsBits,
+  SlashCommandBuilder,
+} from 'discord.js';
 
 import type { RoleLevel } from '../generated/prisma/enums.js';
 import type { CommandDefinition } from '../types/command.js';
+import { customIds } from '../utils/customIds.js';
+import { isGuildTextChannel } from '../utils/discord.js';
 import { replyEphemeral } from '../utils/responses.js';
 
 export const operationsCommands: readonly CommandDefinition[] = [
@@ -21,6 +31,32 @@ export const operationsCommands: readonly CommandDefinition[] = [
               .setDescription('Ticket subject.')
               .setMaxLength(160)
               .setRequired(true),
+          ),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('panel')
+          .setDescription('Send a clickable ticket panel.')
+          .addChannelOption((option) =>
+            option
+              .setName('channel')
+              .setDescription('Channel where the panel will be sent.')
+              .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+              .setRequired(true),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('title')
+              .setDescription('Panel title.')
+              .setMaxLength(120)
+              .setRequired(false),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('description')
+              .setDescription('Panel description.')
+              .setMaxLength(1000)
+              .setRequired(false),
           ),
       )
       .addSubcommand((subcommand) =>
@@ -54,6 +90,46 @@ export const operationsCommands: readonly CommandDefinition[] = [
         });
 
         await replyEphemeral(interaction, `Ticket opened: <#${result.channelId}>`);
+        return;
+      }
+
+      if (subcommand === 'panel') {
+        const member = await interaction.guild.members.fetch(interaction.user.id);
+        const canManageTickets = await context.services.roleSync.assertMemberRole(
+          member,
+          'COUNTRY_ADMIN',
+        );
+
+        if (!canManageTickets) {
+          await replyEphemeral(interaction, 'You need the country admin network role for this.');
+          return;
+        }
+
+        const selectedChannel = interaction.options.getChannel('channel', true);
+        const channel = await interaction.guild.channels.fetch(selectedChannel.id);
+
+        if (!isGuildTextChannel(channel)) {
+          await replyEphemeral(interaction, 'Choose a text or announcement channel.');
+          return;
+        }
+
+        const embed = new EmbedBuilder()
+          .setTitle(interaction.options.getString('title') ?? 'Need help?')
+          .setDescription(
+            interaction.options.getString('description') ??
+              'Open a ticket and our staff team will help you as soon as possible.',
+          )
+          .setColor(0x2f80ed)
+          .setTimestamp();
+        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder()
+            .setCustomId(customIds.ticketOpen)
+            .setLabel('Open Ticket')
+            .setStyle(ButtonStyle.Primary),
+        );
+        const message = await channel.send({ embeds: [embed], components: [row] });
+
+        await replyEphemeral(interaction, `Ticket panel sent: ${message.url}`);
         return;
       }
 
