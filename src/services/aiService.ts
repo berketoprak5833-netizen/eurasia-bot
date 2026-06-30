@@ -9,6 +9,7 @@ import type { AuditLogService } from './auditLogService.js';
 
 const openAiResponsesUrl = 'https://api.openai.com/v1/responses';
 const geminiGenerateContentBaseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
+const retryableAiStatuses = new Set([429, 500, 502, 503, 504]);
 
 export class AiService {
   public constructor(
@@ -166,7 +167,8 @@ export class AiService {
           err: error,
           ...errorDetails,
           guildId: message.guildId,
-          model: this.config.model,
+          models: this.getCandidateModels(),
+          provider: this.config.provider,
         },
         'AI reply failed',
       );
@@ -197,8 +199,14 @@ export class AiService {
       });
 
       return reply
-        ? { message: `AI is working. Test reply: ${reply}`, ok: true }
-        : { message: 'OpenAI answered, but the response had no text.', ok: false };
+        ? {
+            message: `AI is working with ${this.config.provider}. Test reply: ${reply}`,
+            ok: true,
+          }
+        : {
+            message: `${this.config.provider} answered, but the response had no text.`,
+            ok: false,
+          };
     } catch (error: unknown) {
       const errorDetails = describeUnknownError(error);
 
@@ -223,6 +231,10 @@ export class AiService {
     return this.config.provider === 'gemini'
       ? Boolean(this.config.geminiApiKey)
       : Boolean(this.config.openaiApiKey);
+  }
+
+  private getCandidateModels(): readonly string[] {
+    return Array.from(new Set([this.config.model, ...this.config.fallbackModels]));
   }
 
   private async generateOpenAiReply(input: {
@@ -271,8 +283,64 @@ export class AiService {
     readonly displayName: string;
     readonly persona: string;
   }): Promise<string | undefined> {
+    let lastError: unknown;
+
+    for (const model of this.getCandidateModels()) {
+      try {
+        return await this.generateGeminiReplyWithModel(input, model);
+      } catch (error: unknown) {
+        lastError = error;
+
+        if (!isRetryableAiError(error)) {
+          throw error;
+        }
+
+        this.logger.warn(
+          {
+            err: error,
+            ...describeUnknownError(error),
+            model,
+            provider: 'gemini',
+          },
+          'Gemini model failed, trying fallback if available',
+        );
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error('All Gemini models failed.');
+  }
+
+  private async generateGeminiReplyWithModel(
+    input: {
+      readonly content: string;
+      readonly displayName: string;
+      readonly persona: string;
+    },
+    model: string,
+  ): Promise<string | undefined> {
+    try {
+      return await this.callGemini(input, model);
+    } catch (error: unknown) {
+      if (!isRetryableAiError(error)) {
+        throw error;
+      }
+    }
+
+    await sleep(800);
+
+    return this.callGemini(input, model);
+  }
+
+  private async callGemini(
+    input: {
+      readonly content: string;
+      readonly displayName: string;
+      readonly persona: string;
+    },
+    model: string,
+  ): Promise<string | undefined> {
     const response = await fetch(
-      `${geminiGenerateContentBaseUrl}/${encodeURIComponent(this.config.model)}:generateContent`,
+      `${geminiGenerateContentBaseUrl}/${encodeURIComponent(model)}:generateContent`,
       {
         body: JSON.stringify({
           contents: [
@@ -299,10 +367,12 @@ export class AiService {
 
     if (!response.ok) {
       const body = await response.text().catch(() => '');
-      throw new Error(
+      throw new AiProviderError(
         `Gemini request failed with HTTP ${response.status}${
           body ? `: ${trimErrorMessage(body)}` : ''
         }`,
+        response.status,
+        model,
       );
     }
 
@@ -310,7 +380,7 @@ export class AiService {
     const apiError = data.error?.message ?? data.error?.code;
 
     if (apiError) {
-      throw new Error(`Gemini response error: ${apiError}`);
+      throw new AiProviderError(`Gemini response error: ${apiError}`, undefined, model);
     }
 
     const text = readGeminiText(data);
@@ -382,6 +452,7 @@ function trimErrorMessage(value: string): string {
 
 function describeUnknownError(error: unknown): {
   readonly errorCode?: string | number;
+  readonly errorModel?: string;
   readonly errorMessage?: string;
   readonly errorName?: string;
   readonly errorStatus?: string | number;
@@ -390,6 +461,7 @@ function describeUnknownError(error: unknown): {
     return {
       errorMessage: error.message,
       errorName: error.name,
+      ...(error instanceof AiProviderError && error.model ? { errorModel: error.model } : {}),
       ...readErrorField(error, 'code', 'errorCode'),
       ...readErrorField(error, 'status', 'errorStatus'),
     };
@@ -424,4 +496,27 @@ function readErrorField(
   }
 
   return { [targetKey]: value };
+}
+
+class AiProviderError extends Error {
+  public constructor(
+    message: string,
+    public readonly status: number | undefined,
+    public readonly model: string | undefined,
+  ) {
+    super(message);
+    this.name = 'AiProviderError';
+  }
+}
+
+function isRetryableAiError(error: unknown): boolean {
+  return error instanceof AiProviderError
+    ? error.status !== undefined && retryableAiStatuses.has(error.status)
+    : false;
+}
+
+async function sleep(milliseconds: number): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 }

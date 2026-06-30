@@ -80,6 +80,7 @@ AI_ENABLED=true
 AI_PROVIDER=gemini
 GEMINI_API_KEY=
 AI_MODEL=gemini-2.5-flash-lite
+AI_FALLBACK_MODELS=gemini-3.1-flash-lite
 ```
 
 If you prefer OpenAI instead:
@@ -90,6 +91,9 @@ AI_PROVIDER=openai
 OPENAI_API_KEY=
 AI_MODEL=gpt-5.4-mini
 ```
+
+If Gemini says a model is under high demand, the bot retries once and then tries the fallback models
+from `AI_FALLBACK_MODELS`.
 
 After setting these, restart the server, run `/ai test`, then use `/ai enable` in Discord to choose
 the exact channel where the bot may talk.

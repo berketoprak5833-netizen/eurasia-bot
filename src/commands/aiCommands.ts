@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral, replyPublic } from '../utils/responses.js';
+import { deferPublic, replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const aiCommands: readonly CommandDefinition[] = [
   {
@@ -46,7 +46,7 @@ export const aiCommands: readonly CommandDefinition[] = [
         subcommand.setName('list').setDescription('List configured AI channels.'),
       )
       .addSubcommand((subcommand) =>
-        subcommand.setName('test').setDescription('Test the OpenAI connection.'),
+        subcommand.setName('test').setDescription('Test the configured AI provider.'),
       ),
     requiredDiscordPermissions: [PermissionFlagsBits.ManageGuild],
     requiredRole: 'GLOBAL_ADMIN',
@@ -90,9 +90,11 @@ export const aiCommands: readonly CommandDefinition[] = [
       }
 
       if (subcommand === 'test') {
+        await deferPublic(interaction);
+
         const result = await context.services.ai.testConnection();
 
-        await (result.ok ? replyPublic : replyEphemeral)(interaction, result.message);
+        await interaction.editReply(result.message);
         return;
       }
 

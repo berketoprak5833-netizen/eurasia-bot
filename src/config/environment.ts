@@ -27,6 +27,20 @@ const csvList = z.preprocess(
   z.array(z.string().regex(/^\d{17,20}$/)),
 );
 
+const stringList = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') {
+      return [];
+    }
+
+    return value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  },
+  z.array(z.string().min(1)),
+);
+
 const booleanFlag = z.preprocess((value) => {
   if (typeof value !== 'string') {
     return value;
@@ -55,6 +69,7 @@ const environmentSchema = z.object({
   DISCORD_OAUTH_REDIRECT_URI: optionalUrl,
   DISCORD_TOKEN: z.string().min(1),
   AI_ENABLED: disabledBooleanFlag,
+  AI_FALLBACK_MODELS: stringList,
   AI_MODEL: z.string().trim().min(1).optional(),
   AI_PROVIDER: z.enum(['gemini', 'openai']).default('openai'),
   AI_SYSTEM_PROMPT: z
@@ -110,6 +125,7 @@ export interface AppConfig {
   readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
   readonly ai: {
     readonly enabled: boolean;
+    readonly fallbackModels: readonly string[];
     readonly geminiApiKey: string | undefined;
     readonly model: string;
     readonly openaiApiKey: string | undefined;
@@ -197,6 +213,10 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
     logLevel: parsed.LOG_LEVEL,
     ai: {
       enabled: parsed.AI_ENABLED,
+      fallbackModels:
+        parsed.AI_FALLBACK_MODELS.length > 0
+          ? parsed.AI_FALLBACK_MODELS
+          : defaultAiFallbackModels(parsed.AI_PROVIDER),
       geminiApiKey: parsed.GEMINI_API_KEY,
       model: parsed.AI_MODEL ?? defaultAiModel(parsed.AI_PROVIDER),
       openaiApiKey: parsed.OPENAI_API_KEY,
@@ -223,4 +243,8 @@ function firstUrl(...values: readonly (string | undefined)[]): string | undefine
 
 function defaultAiModel(provider: 'gemini' | 'openai'): string {
   return provider === 'gemini' ? 'gemini-2.5-flash-lite' : 'gpt-5.4-mini';
+}
+
+function defaultAiFallbackModels(provider: 'gemini' | 'openai'): readonly string[] {
+  return provider === 'gemini' ? ['gemini-3.1-flash-lite'] : [];
 }
