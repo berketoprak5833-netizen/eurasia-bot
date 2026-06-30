@@ -157,10 +157,13 @@ export class AiService {
       await this.redis.set(cooldownKey, '1', 'EX', Math.max(15, setting.cooldownSeconds));
     } catch (error: unknown) {
       await this.redis.del(cooldownKey).catch(() => undefined);
+      const errorDetails = describeUnknownError(error);
+
       this.logger.warn(
         {
           channelId: message.channelId,
-          error,
+          err: error,
+          ...errorDetails,
           guildId: message.guildId,
           model: this.config.model,
         },
@@ -190,8 +193,10 @@ export class AiService {
         ? { message: `AI is working. Test reply: ${reply}`, ok: true }
         : { message: 'OpenAI answered, but the response had no text.', ok: false };
     } catch (error: unknown) {
+      const errorDetails = describeUnknownError(error);
+
       return {
-        message: error instanceof Error ? error.message : 'AI test failed.',
+        message: errorDetails.errorMessage ?? 'AI test failed.',
         ok: false,
       };
     }
@@ -274,4 +279,50 @@ function trimDiscordMessage(value: string): string {
 
 function trimErrorMessage(value: string): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
+function describeUnknownError(error: unknown): {
+  readonly errorCode?: string | number;
+  readonly errorMessage?: string;
+  readonly errorName?: string;
+  readonly errorStatus?: string | number;
+} {
+  if (error instanceof Error) {
+    return {
+      errorMessage: error.message,
+      errorName: error.name,
+      ...readErrorField(error, 'code', 'errorCode'),
+      ...readErrorField(error, 'status', 'errorStatus'),
+    };
+  }
+
+  if (typeof error === 'object' && error !== null) {
+    const record = error as Record<string, unknown>;
+    return {
+      ...(typeof record.code === 'string' || typeof record.code === 'number'
+        ? { errorCode: record.code }
+        : {}),
+      ...(typeof record.message === 'string' ? { errorMessage: record.message } : {}),
+      ...(typeof record.name === 'string' ? { errorName: record.name } : {}),
+      ...(typeof record.status === 'string' || typeof record.status === 'number'
+        ? { errorStatus: record.status }
+        : {}),
+    };
+  }
+
+  return { errorMessage: String(error) };
+}
+
+function readErrorField(
+  error: Error,
+  sourceKey: 'code' | 'status',
+  targetKey: 'errorCode' | 'errorStatus',
+): { readonly errorCode?: string | number; readonly errorStatus?: string | number } {
+  const value = (error as Error & Record<typeof sourceKey, unknown>)[sourceKey];
+
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return {};
+  }
+
+  return { [targetKey]: value };
 }
