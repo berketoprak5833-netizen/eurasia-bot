@@ -49,12 +49,14 @@ Analytics:
 - `/missingmembers`
 - `/networkstats`
 - `/countries`
+- `/economy`
 
 Staff and operations:
 
 - `/staffstats`
 - `/staffleaderboard`
 - `/staffroles`
+- `/management`
 - `/ticket`
 - `/application`
 - `/qotd`
@@ -91,3 +93,4 @@ Dashboard:
 - [Architecture](docs/architecture.md)
 - [Railway deployment](docs/railway.md)
 - [Quaxly deployment](docs/quaxly.md)
+- [Country economy](docs/economy.md)

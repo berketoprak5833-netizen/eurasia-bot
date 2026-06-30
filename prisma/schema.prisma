@@ -51,6 +51,7 @@ enum StaffActionType {
   APPLICATION_REVIEW
   ANNOUNCEMENT
   QOTD_POST
+  ECONOMY_MANAGEMENT
   VERIFICATION_REVIEW
   ROBLOX_GROUP_ACTION
   ANTI_RAID_RESPONSE
@@ -73,6 +74,10 @@ enum AuditAction {
   APPLICATION_REVIEWED
   ANNOUNCEMENT_SENT
   QOTD_POSTED
+  ECONOMY_PAYOUT
+  ECONOMY_PURCHASE
+  ECONOMY_UPDATED
+  MANAGEMENT_SERVER_CONFIGURED
   STAFF_ROLE_CONFIGURED
   AI_CHANNEL_CONFIGURED
   ROBLOX_ACCOUNT_LINKED
@@ -137,6 +142,14 @@ enum RobloxActionStatus {
   FAILED
 }
 
+enum EconomyTransactionType {
+  PAYOUT
+  PURCHASE
+  MANUAL_ADJUSTMENT
+  SOURCE_CONFIGURED
+  REFUND
+}
+
 model User {
   id               String    @id @default(cuid())
   discordId        String    @unique
@@ -163,6 +176,7 @@ model Server {
   countryName String?
   displayName String?
   isMain      Boolean   @default(false)
+  isManagement Boolean  @default(false)
   isActive    Boolean   @default(true)
   ownerId     String?
   joinedAt    DateTime?
@@ -172,6 +186,7 @@ model Server {
 
   @@index([countryCode])
   @@index([isMain])
+  @@index([isManagement])
   @@map("servers")
 }
 
@@ -436,6 +451,86 @@ model QotdQuestion {
   @@index([guildId, status])
   @@index([channelId, createdAt])
   @@map("qotd_questions")
+}
+
+model EconomyAccount {
+  id                 String    @id @default(cuid())
+  guildId            String    @unique
+  balance            Int       @default(0)
+  lifetimeEarned     Int       @default(0)
+  lifetimeSpent      Int       @default(0)
+  payoutIntervalDays Int       @default(4)
+  lastPayoutAt       DateTime?
+  nextPayoutAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([nextPayoutAt])
+  @@map("economy_accounts")
+}
+
+model EconomyIncomeSource {
+  id                 String   @id @default(cuid())
+  guildId            String
+  sourceKey          String
+  name               String
+  level              Int      @default(1)
+  basePayout         Int
+  multiplier         Float    @default(1)
+  active             Boolean  @default(true)
+  createdByDiscordId String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([guildId, sourceKey])
+  @@index([guildId, active])
+  @@map("economy_income_sources")
+}
+
+model EconomyTransaction {
+  id             String                 @id @default(cuid())
+  guildId        String
+  type           EconomyTransactionType
+  amount         Int
+  balanceAfter   Int
+  actorDiscordId String?
+  reason         String
+  metadata       Json?
+  createdAt      DateTime               @default(now())
+
+  @@index([guildId, createdAt])
+  @@index([type, createdAt])
+  @@map("economy_transactions")
+}
+
+model EconomyInventoryItem {
+  id        String   @id @default(cuid())
+  guildId   String
+  itemKey   String
+  itemName  String
+  quantity  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, itemKey])
+  @@index([guildId])
+  @@map("economy_inventory_items")
+}
+
+model EconomyPurchase {
+  id                   String   @id @default(cuid())
+  guildId              String
+  itemKey              String
+  itemName             String
+  quantity             Int
+  unitCost             Int
+  totalCost            Int
+  purchasedByDiscordId String
+  createdAt            DateTime @default(now())
+
+  @@index([guildId, createdAt])
+  @@index([itemKey])
+  @@map("economy_purchases")
 }
 
 model Configuration {

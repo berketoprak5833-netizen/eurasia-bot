@@ -68,6 +68,7 @@ export function createBot(dependencies: BotDependencies): BotApplication {
     client,
     async start(): Promise<void> {
       dependencies.services.announcements.startScheduler(client);
+      dependencies.services.economy.startScheduler();
       await client.login(dependencies.config.discord.token);
       dependencies.logger.info(
         { commands: commandRegistry.all().length },
@@ -76,6 +77,7 @@ export function createBot(dependencies: BotDependencies): BotApplication {
     },
     async stop(): Promise<void> {
       dependencies.services.announcements.stopScheduler();
+      dependencies.services.economy.stopScheduler();
       await client.destroy();
       dependencies.logger.info('Discord bot process stopped');
     },

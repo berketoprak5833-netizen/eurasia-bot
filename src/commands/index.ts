@@ -2,7 +2,9 @@ import { aiCommands } from './aiCommands.js';
 import { analyticsCommands } from './analyticsCommands.js';
 import { applicationCommands } from './applicationCommands.js';
 import { communityCommands } from './communityCommands.js';
+import { economyCommands } from './economyCommands.js';
 import { globalModerationCommands } from './globalModerationCommands.js';
+import { managementCommands } from './managementCommands.js';
 import { operationsCommands } from './operationsCommands.js';
 import { robloxCommands } from './robloxCommands.js';
 import { sayCommands } from './sayCommands.js';
@@ -15,8 +17,10 @@ export const commands = [
   ...sayCommands,
   ...analyticsCommands,
   ...communityCommands,
+  ...economyCommands,
   ...staffCommands,
   ...staffRoleCommands,
+  ...managementCommands,
   ...operationsCommands,
   ...applicationCommands,
   ...welcomeCommands,

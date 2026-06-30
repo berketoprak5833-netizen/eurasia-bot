@@ -148,6 +148,63 @@ export class AnalyticsService {
     });
   }
 
+  public async setManagementServer(input: {
+    readonly guildId: string;
+    readonly guildName?: string;
+    readonly isManagement: boolean;
+  }): Promise<void> {
+    await this.prisma.server.upsert({
+      create: {
+        guildId: input.guildId,
+        isManagement: input.isManagement,
+        name: input.guildName ?? input.guildId,
+      },
+      update: {
+        isManagement: input.isManagement,
+        ...(input.guildName ? { name: input.guildName } : {}),
+      },
+      where: { guildId: input.guildId },
+    });
+  }
+
+  public async isManagementServer(guildId: string): Promise<boolean> {
+    const server = await this.prisma.server.findUnique({
+      select: {
+        isManagement: true,
+      },
+      where: { guildId },
+    });
+
+    return Boolean(server?.isManagement);
+  }
+
+  public async listManagementServers(): Promise<
+    readonly {
+      readonly displayName: string;
+      readonly guildId: string;
+      readonly name: string;
+    }[]
+  > {
+    const servers = await this.prisma.server.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        displayName: true,
+        guildId: true,
+        name: true,
+      },
+      where: {
+        isActive: true,
+        isManagement: true,
+      },
+    });
+
+    return servers.map((server) => ({
+      displayName: server.displayName ?? server.name,
+      guildId: server.guildId,
+      name: server.name,
+    }));
+  }
+
   public async clearCountryServerProfile(input: { readonly guildId: string }): Promise<void> {
     await this.prisma.server.updateMany({
       data: {

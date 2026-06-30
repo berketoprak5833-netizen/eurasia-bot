@@ -12,6 +12,7 @@ import { ApplicationService } from './applicationService.js';
 import { AuditLogService } from './auditLogService.js';
 import { AuthService } from './authService.js';
 import { BackupService } from './backupService.js';
+import { EconomyService } from './economyService.js';
 import { GlobalModerationService } from './globalModerationService.js';
 import { QotdService } from './qotdService.js';
 import { RoleSyncService } from './roleSyncService.js';
@@ -32,6 +33,7 @@ export interface ServiceContainer {
   readonly auditLogs: AuditLogService;
   readonly auth: AuthService;
   readonly backups: BackupService;
+  readonly economy: EconomyService;
   readonly moderation: GlobalModerationService;
   readonly qotd: QotdService;
   readonly rateLimiter: RateLimiter;
@@ -63,6 +65,7 @@ export function createServices(input: {
     auditLogs,
     auth: new AuthService(input.config, input.redis, auditLogs),
     backups: new BackupService(input.prisma, auditLogs),
+    economy: new EconomyService(input.prisma, auditLogs, staff, input.logger),
     moderation: new GlobalModerationService(input.prisma, auditLogs, staff),
     qotd: new QotdService(input.prisma, auditLogs, staff),
     rateLimiter: new RateLimiter(input.redis),
