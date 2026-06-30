@@ -3,6 +3,7 @@ import { ChannelType, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } f
 import type { CommandDefinition } from '../types/command.js';
 import { isGuildTextChannel } from '../utils/discord.js';
 import { replyEphemeral } from '../utils/responses.js';
+import { normalizeCountryCode } from '../utils/text.js';
 
 export const communityCommands: readonly CommandDefinition[] = [
   {
@@ -13,9 +14,145 @@ export const communityCommands: readonly CommandDefinition[] = [
       .setDescription('Show country servers known to the network.')
       .addSubcommand((subcommand) =>
         subcommand.setName('list').setDescription('List all known country servers.'),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('set')
+          .setDescription('Set the country profile for a server.')
+          .addStringOption((option) =>
+            option
+              .setName('country_code')
+              .setDescription('Two-letter code, for example TR, DE, or US.')
+              .setMinLength(2)
+              .setMaxLength(2)
+              .setRequired(true),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('country_name')
+              .setDescription('Country name, for example Turkey.')
+              .setMaxLength(80)
+              .setRequired(true),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('display_name')
+              .setDescription('Network display name, for example EurAsia Turkey.')
+              .setMaxLength(120)
+              .setRequired(true),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('guild_id')
+              .setDescription('Optional server ID. Defaults to this server.')
+              .setRequired(false),
+          ),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('clear')
+          .setDescription('Clear the country profile for a server.')
+          .addStringOption((option) =>
+            option
+              .setName('guild_id')
+              .setDescription('Optional server ID. Defaults to this server.')
+              .setRequired(false),
+          ),
       ),
     requiredRole: 'HELPER',
     async execute(interaction, context) {
+      if (!interaction.inCachedGuild()) {
+        await replyEphemeral(interaction, 'Country settings can only be used inside a server.');
+        return;
+      }
+
+      const subcommand = interaction.options.getSubcommand();
+
+      if (subcommand === 'set') {
+        const allowed = await context.services.roleSync.assertMemberRole(
+          interaction.member,
+          'COUNTRY_ADMIN',
+        );
+
+        if (!allowed) {
+          await replyEphemeral(interaction, 'You need the country admin network role for this.');
+          return;
+        }
+
+        const countryCode = normalizeCountryCode(
+          interaction.options.getString('country_code', true),
+        );
+
+        if (!countryCode) {
+          await replyEphemeral(
+            interaction,
+            'Use a real two-letter country code like TR, DE, or US.',
+          );
+          return;
+        }
+
+        const countryName = interaction.options.getString('country_name', true);
+        const displayName = interaction.options.getString('display_name', true);
+        const guildId = interaction.options.getString('guild_id') ?? interaction.guildId;
+        const guild = await context.client.guilds.fetch(guildId).catch(() => undefined);
+
+        if (!guild) {
+          await replyEphemeral(interaction, 'I am not in that server, or the server ID is wrong.');
+          return;
+        }
+
+        await context.services.analytics.setCountryServerProfile({
+          countryCode,
+          countryName,
+          displayName,
+          guildId,
+          guildName: guild.name,
+          isMain: context.config.discord.mainGuildId === guildId,
+        });
+        await context.services.auditLogs.record({
+          action: 'CONFIG_UPDATED',
+          actorDiscordId: interaction.user.id,
+          guildId: interaction.guildId,
+          metadata: {
+            countryCode,
+            countryName,
+            displayName,
+            targetGuildId: guildId,
+          },
+        });
+        await replyEphemeral(
+          interaction,
+          `Country profile saved: **${countryCode}** - ${countryName} - ${displayName}.`,
+        );
+        return;
+      }
+
+      if (subcommand === 'clear') {
+        const allowed = await context.services.roleSync.assertMemberRole(
+          interaction.member,
+          'COUNTRY_ADMIN',
+        );
+
+        if (!allowed) {
+          await replyEphemeral(interaction, 'You need the country admin network role for this.');
+          return;
+        }
+
+        const guildId = interaction.options.getString('guild_id') ?? interaction.guildId;
+        await context.services.analytics.clearCountryServerProfile({ guildId });
+        await context.services.auditLogs.record({
+          action: 'CONFIG_UPDATED',
+          actorDiscordId: interaction.user.id,
+          guildId: interaction.guildId,
+          metadata: {
+            clearedCountryProfile: true,
+            targetGuildId: guildId,
+          },
+        });
+        await replyEphemeral(interaction, `Country profile cleared for \`${guildId}\`.`);
+        return;
+      }
+
       const countries = await context.services.analytics.listCountryServers();
       const embed = new EmbedBuilder()
         .setTitle('Network countries')
@@ -25,13 +162,15 @@ export const communityCommands: readonly CommandDefinition[] = [
             ? 'No country servers are tracked yet.'
             : countries
                 .map((server) => {
-                  const country = server.countryCode ?? 'No country code';
+                  const country = server.countryCode
+                    ? `${server.countryCode} - ${server.countryName ?? 'Unnamed country'}`
+                    : 'No country code';
                   const members =
                     server.memberCount === null
                       ? 'members not snapshotted'
                       : `${server.memberCount} members`;
 
-                  return `**${country}** - ${server.name} (${members})`;
+                  return `**${country}** - ${server.displayName} (${members})`;
                 })
                 .slice(0, 30)
                 .join('\n'),

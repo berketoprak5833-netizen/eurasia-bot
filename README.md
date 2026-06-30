@@ -58,6 +58,7 @@ Staff and operations:
 - `/ticket`
 - `/application`
 - `/qotd`
+- `/welcome`
 - `/verify`
 - `/rolesync`
 - `/backup`

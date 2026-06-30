@@ -8,6 +8,7 @@ import { robloxCommands } from './robloxCommands.js';
 import { sayCommands } from './sayCommands.js';
 import { staffRoleCommands } from './staffRoleCommands.js';
 import { staffCommands } from './staffCommands.js';
+import { welcomeCommands } from './welcomeCommands.js';
 
 export const commands = [
   ...globalModerationCommands,
@@ -18,6 +19,7 @@ export const commands = [
   ...staffRoleCommands,
   ...operationsCommands,
   ...applicationCommands,
+  ...welcomeCommands,
   ...aiCommands,
   ...robloxCommands,
 ] as const;

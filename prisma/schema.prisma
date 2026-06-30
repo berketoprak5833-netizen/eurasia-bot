@@ -160,6 +160,8 @@ model Server {
   guildId     String    @unique
   name        String
   countryCode String?
+  countryName String?
+  displayName String?
   isMain      Boolean   @default(false)
   isActive    Boolean   @default(true)
   ownerId     String?

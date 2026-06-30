@@ -27,18 +27,20 @@ export class AnalyticsService {
   }
 
   public async recordJoin(member: GuildMember, countryCode?: string): Promise<void> {
+    const resolvedCountryCode = countryCode ?? (await this.getServerCountryCode(member.guild.id));
+
     await Promise.all([
       this.prisma.user.upsert({
         create: {
           avatarUrl: member.user.displayAvatarURL(),
-          countryCode: countryCode ?? null,
+          countryCode: resolvedCountryCode ?? null,
           discordId: member.id,
           displayName: member.displayName,
           username: member.user.username,
         },
         update: {
           avatarUrl: member.user.displayAvatarURL(),
-          countryCode: countryCode ?? null,
+          countryCode: resolvedCountryCode ?? null,
           displayName: member.displayName,
           lastSeenAt: new Date(),
           username: member.user.username,
@@ -47,7 +49,7 @@ export class AnalyticsService {
       }),
       this.prisma.analyticsEvent.create({
         data: {
-          countryCode: countryCode ?? null,
+          countryCode: resolvedCountryCode ?? null,
           discordId: member.id,
           eventType: 'member_join',
           guildId: member.guild.id,
@@ -118,19 +120,71 @@ export class AnalyticsService {
     };
   }
 
+  public async setCountryServerProfile(input: {
+    readonly countryCode: string;
+    readonly countryName: string;
+    readonly displayName: string;
+    readonly guildId: string;
+    readonly guildName?: string;
+    readonly isMain?: boolean;
+  }): Promise<void> {
+    await this.prisma.server.upsert({
+      create: {
+        countryCode: input.countryCode,
+        countryName: input.countryName,
+        displayName: input.displayName,
+        guildId: input.guildId,
+        isMain: input.isMain ?? false,
+        name: input.guildName ?? input.displayName,
+      },
+      update: {
+        countryCode: input.countryCode,
+        countryName: input.countryName,
+        displayName: input.displayName,
+        ...(input.guildName ? { name: input.guildName } : {}),
+        ...(input.isMain === undefined ? {} : { isMain: input.isMain }),
+      },
+      where: { guildId: input.guildId },
+    });
+  }
+
+  public async clearCountryServerProfile(input: { readonly guildId: string }): Promise<void> {
+    await this.prisma.server.updateMany({
+      data: {
+        countryCode: null,
+        countryName: null,
+        displayName: null,
+      },
+      where: { guildId: input.guildId },
+    });
+  }
+
+  public async getServerCountryCode(guildId: string): Promise<string | undefined> {
+    const server = await this.prisma.server.findUnique({
+      select: { countryCode: true },
+      where: { guildId },
+    });
+
+    return server?.countryCode ?? undefined;
+  }
+
   public async listCountryServers(): Promise<
     readonly {
       readonly countryCode: string | null;
+      readonly countryName: string | null;
+      readonly displayName: string;
       readonly guildId: string;
       readonly isMain: boolean;
       readonly memberCount: number | null;
-      readonly name: string;
+      readonly discordName: string;
     }[]
   > {
     const servers = await this.prisma.server.findMany({
       orderBy: [{ countryCode: 'asc' }, { name: 'asc' }],
       select: {
         countryCode: true,
+        countryName: true,
+        displayName: true,
         guildId: true,
         isMain: true,
         name: true,
@@ -158,10 +212,12 @@ export class AnalyticsService {
 
     return servers.map((server) => ({
       countryCode: server.countryCode,
+      countryName: server.countryName,
+      displayName: server.displayName ?? server.name,
       guildId: server.guildId,
       isMain: server.isMain,
       memberCount: memberCounts.get(server.guildId) ?? null,
-      name: server.name,
+      discordName: server.name,
     }));
   }
 

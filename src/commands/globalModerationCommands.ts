@@ -1,7 +1,7 @@
 import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import { parseDuration } from '../utils/duration.js';
-import { deferEphemeral, replyEphemeral } from '../utils/responses.js';
+import { deferPublic, replyEphemeral, replyPublic } from '../utils/responses.js';
 import { truncate } from '../utils/text.js';
 import type { CommandDefinition } from '../types/command.js';
 
@@ -28,7 +28,7 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
     requiredDiscordPermissions: [PermissionFlagsBits.BanMembers],
     requiredRole: 'MODERATOR',
     async execute(interaction, context) {
-      await deferEphemeral(interaction);
+      await deferPublic(interaction);
 
       const user = interaction.options.getUser('user', true);
       const reason = interaction.options.getString('reason', true);
@@ -43,7 +43,7 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
       });
 
       await interaction.editReply(
-        `Global ban created (${result.id}) and enforced in ${result.enforcedGuilds} servers.`,
+        `Global ban created for <@${user.id}> (${result.id}) and enforced in ${result.enforcedGuilds} servers.`,
       );
     },
   },
@@ -63,7 +63,7 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
     requiredDiscordPermissions: [PermissionFlagsBits.BanMembers],
     requiredRole: 'MODERATOR',
     async execute(interaction, context) {
-      await deferEphemeral(interaction);
+      await deferPublic(interaction);
 
       const user = interaction.options.getUser('user', true);
       const reason = interaction.options.getString('reason', true);
@@ -75,7 +75,9 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
         targetDiscordId: user.id,
       });
 
-      await interaction.editReply(`Global ban lifted and unenforced in ${count} servers.`);
+      await interaction.editReply(
+        `Global ban lifted for <@${user.id}> and unenforced in ${count} servers.`,
+      );
     },
   },
   {
@@ -97,7 +99,7 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
     requiredDiscordPermissions: [PermissionFlagsBits.ModerateMembers],
     requiredRole: 'MODERATOR',
     async execute(interaction, context) {
-      await deferEphemeral(interaction);
+      await deferPublic(interaction);
 
       const user = interaction.options.getUser('user', true);
       const result = await context.services.moderation.globalMute({
@@ -110,7 +112,7 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
       });
 
       await interaction.editReply(
-        `Global mute created (${result.id}) and enforced in ${result.enforcedGuilds} servers.`,
+        `Global mute created for <@${user.id}> (${result.id}) and enforced in ${result.enforcedGuilds} servers.`,
       );
     },
   },
@@ -138,7 +140,7 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
         targetDiscordId: user.id,
       });
 
-      await replyEphemeral(interaction, `Warning created: ${warningId}`);
+      await replyPublic(interaction, `Warning created for <@${user.id}>: ${warningId}`);
     },
   },
   {
