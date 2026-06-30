@@ -44,6 +44,9 @@ export const aiCommands: readonly CommandDefinition[] = [
       )
       .addSubcommand((subcommand) =>
         subcommand.setName('list').setDescription('List configured AI channels.'),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand.setName('test').setDescription('Test the OpenAI connection.'),
       ),
     requiredDiscordPermissions: [PermissionFlagsBits.ManageGuild],
     requiredRole: 'GLOBAL_ADMIN',
@@ -83,6 +86,13 @@ export const aiCommands: readonly CommandDefinition[] = [
           updatedByDiscordId: interaction.user.id,
         });
         await replyPublic(interaction, `AI chat disabled in <#${channel.id}>.`);
+        return;
+      }
+
+      if (subcommand === 'test') {
+        const result = await context.services.ai.testConnection();
+
+        await (result.ok ? replyPublic : replyEphemeral)(interaction, result.message);
         return;
       }
 

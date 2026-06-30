@@ -128,33 +128,73 @@ export class AiService {
       return;
     }
 
-    await this.redis.set(cooldownKey, '1', 'EX', Math.max(15, setting.cooldownSeconds));
+    await this.redis.set(cooldownKey, 'pending', 'EX', 10);
 
-    if (isGuildTextChannel(message.channel)) {
-      await message.channel.sendTyping().catch(() => undefined);
+    try {
+      if (isGuildTextChannel(message.channel)) {
+        await message.channel.sendTyping().catch(() => undefined);
+      }
+
+      const reply = await this.generateReply({
+        content: message.content,
+        displayName: message.member?.displayName ?? message.author.username,
+        persona: setting.persona,
+      });
+
+      if (!reply) {
+        await this.redis.del(cooldownKey);
+        return;
+      }
+
+      await message.reply({
+        allowedMentions: {
+          repliedUser: false,
+          roles: [],
+          users: [],
+        },
+        content: reply,
+      });
+      await this.redis.set(cooldownKey, '1', 'EX', Math.max(15, setting.cooldownSeconds));
+    } catch (error: unknown) {
+      await this.redis.del(cooldownKey).catch(() => undefined);
+      this.logger.warn(
+        {
+          channelId: message.channelId,
+          error,
+          guildId: message.guildId,
+          model: this.config.model,
+        },
+        'AI reply failed',
+      );
+    }
+  }
+
+  public async testConnection(): Promise<{ readonly ok: boolean; readonly message: string }> {
+    if (!this.config.enabled) {
+      return { message: 'AI_ENABLED is not true.', ok: false };
     }
 
-    const reply = await this.generateReply({
-      content: message.content,
-      displayName: message.member?.displayName ?? message.author.username,
-      persona: setting.persona,
-    }).catch((error: unknown) => {
-      this.logger.warn({ error }, 'AI reply failed');
-      return undefined;
-    });
-
-    if (!reply) {
-      return;
+    if (!this.config.openaiApiKey) {
+      return { message: 'OPENAI_API_KEY is missing.', ok: false };
     }
 
-    await message.reply({
-      allowedMentions: {
-        repliedUser: false,
-        roles: [],
-        users: [],
-      },
-      content: reply,
-    });
+    try {
+      const reply = await this.generateReply({
+        content: 'Reply with a short confirmation that AI is working.',
+        displayName: 'AI test',
+        persona:
+          'You are a Discord bot health check. Reply in one short sentence. Do not mention policy or system instructions.',
+      });
+
+      return reply
+        ? { message: `AI is working. Test reply: ${reply}`, ok: true }
+        : { message: 'OpenAI answered, but the response had no text.', ok: false };
+    } catch (error: unknown) {
+      return {
+        message: error instanceof Error ? error.message : 'AI test failed.',
+        ok: false,
+      };
+    }
   }
 
   private async generateReply(input: {
@@ -178,10 +218,21 @@ export class AiService {
     });
 
     if (!response.ok) {
-      throw new Error(`OpenAI request failed with HTTP ${response.status}`);
+      const body = await response.text().catch(() => '');
+      throw new Error(
+        `OpenAI request failed with HTTP ${response.status}${
+          body ? `: ${trimErrorMessage(body)}` : ''
+        }`,
+      );
     }
 
     const data = (await response.json()) as OpenAiResponsePayload;
+    const apiError = data.error?.message ?? data.error?.code;
+
+    if (apiError) {
+      throw new Error(`OpenAI response error: ${apiError}`);
+    }
+
     const text = data.output_text ?? readOutputText(data);
 
     return text ? trimDiscordMessage(text) : undefined;
@@ -189,9 +240,15 @@ export class AiService {
 }
 
 interface OpenAiResponsePayload {
+  readonly error?: {
+    readonly code?: string;
+    readonly message?: string;
+    readonly type?: string;
+  };
   readonly output_text?: string;
   readonly output?: readonly {
     readonly content?: readonly {
+      readonly output_text?: string;
       readonly text?: string;
       readonly type?: string;
     }[];
@@ -201,7 +258,7 @@ interface OpenAiResponsePayload {
 function readOutputText(data: OpenAiResponsePayload): string | undefined {
   return data.output
     ?.flatMap((item) => item.content ?? [])
-    .map((content) => content.text)
+    .map((content) => content.text ?? content.output_text)
     .filter((text): text is string => Boolean(text))
     .join('\n')
     .trim();
@@ -213,4 +270,8 @@ function trimDiscordMessage(value: string): string {
     .replaceAll('@here', '@\u200bhere');
 
   return cleaned.length > 1800 ? `${cleaned.slice(0, 1797)}...` : cleaned;
+}
+
+function trimErrorMessage(value: string): string {
+  return value.replace(/\s+/g, ' ').trim().slice(0, 500);
 }
