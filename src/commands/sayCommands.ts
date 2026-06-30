@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyPublic } from '../utils/responses.js';
 
 function parseEmbedColor(raw: string | null): number | undefined {
   if (!raw) {
@@ -44,7 +44,7 @@ export const sayCommands: readonly CommandDefinition[] = [
         interaction.options.getString('message', true),
       );
 
-      await replyEphemeral(interaction, `Message sent: ${messageId}`);
+      await replyPublic(interaction, `Message sent: ${messageId}`);
     },
   },
   {
@@ -86,7 +86,7 @@ export const sayCommands: readonly CommandDefinition[] = [
         title: interaction.options.getString('title', true),
       });
 
-      await replyEphemeral(interaction, `Embed sent: ${messageId}`);
+      await replyPublic(interaction, `Embed sent: ${messageId}`);
     },
   },
   {
@@ -123,7 +123,7 @@ export const sayCommands: readonly CommandDefinition[] = [
         interaction.options.getString('content', true),
       );
 
-      await replyEphemeral(interaction, 'Message edited.');
+      await replyPublic(interaction, 'Message edited.');
     },
   },
   {
@@ -152,7 +152,7 @@ export const sayCommands: readonly CommandDefinition[] = [
         interaction.options.getString('message_id', true),
       );
 
-      await replyEphemeral(interaction, 'Message deleted.');
+      await replyPublic(interaction, 'Message deleted.');
     },
   },
 ];

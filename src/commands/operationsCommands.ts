@@ -12,7 +12,7 @@ import type { RoleLevel } from '../generated/prisma/enums.js';
 import type { CommandDefinition } from '../types/command.js';
 import { customIds } from '../utils/customIds.js';
 import { isGuildTextChannel } from '../utils/discord.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const operationsCommands: readonly CommandDefinition[] = [
   {
@@ -89,7 +89,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
           subject: interaction.options.getString('subject', true),
         });
 
-        await replyEphemeral(interaction, `Ticket opened: <#${result.channelId}>`);
+        await replyPublic(interaction, `Ticket opened: <#${result.channelId}>`);
         return;
       }
 
@@ -129,7 +129,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
         );
         const message = await channel.send({ embeds: [embed], components: [row] });
 
-        await replyEphemeral(interaction, `Ticket panel sent: ${message.url}`);
+        await replyPublic(interaction, `Ticket panel sent: ${message.url}`);
         return;
       }
 
@@ -147,7 +147,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
           guildId: interaction.guild.id,
           staffDiscordId: interaction.user.id,
         });
-        await replyEphemeral(interaction, 'Ticket claimed.');
+        await replyPublic(interaction, 'Ticket claimed.');
         return;
       }
 
@@ -157,7 +157,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
         guild: interaction.guild,
         reason: interaction.options.getString('reason', true),
       });
-      await replyEphemeral(interaction, 'Ticket closed.');
+      await replyPublic(interaction, 'Ticket closed.');
     },
   },
   {
@@ -255,7 +255,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
         userDiscordId: user.id,
       });
 
-      await replyEphemeral(interaction, `Role sync completed in ${synced} servers.`);
+      await replyPublic(interaction, `Role sync completed in ${synced} servers.`);
     },
   },
   {
@@ -283,7 +283,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
         guild: interaction.guild,
       });
 
-      await replyEphemeral(interaction, `Backup created: ${backupId}`);
+      await replyPublic(interaction, `Backup created: ${backupId}`);
     },
   },
 ];

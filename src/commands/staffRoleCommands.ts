@@ -2,7 +2,7 @@ import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { RoleLevel } from '../generated/prisma/enums.js';
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const staffRoleCommands: readonly CommandDefinition[] = [
   {
@@ -64,7 +64,7 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
           level,
           roleId: role.id,
         });
-        await replyEphemeral(interaction, `<@&${role.id}> is now mapped to ${level}.`);
+        await replyPublic(interaction, `<@&${role.id}> is now mapped to ${level}.`);
         return;
       }
 
@@ -76,7 +76,7 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
           roleId: role.id,
         });
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           removed ? `Removed mapping for <@&${role.id}>.` : 'That role was not mapped.',
         );
@@ -84,7 +84,7 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
       }
 
       const mappings = await context.services.roleSync.listRoleMappings(interaction.guildId);
-      await replyEphemeral(
+      await replyPublic(
         interaction,
         mappings.length === 0
           ? 'No staff roles are configured yet.'

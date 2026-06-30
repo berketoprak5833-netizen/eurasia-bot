@@ -2,7 +2,7 @@ import { ChannelType, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } f
 
 import type { CommandDefinition } from '../types/command.js';
 import { isGuildTextChannel } from '../utils/discord.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 import { normalizeCountryCode } from '../utils/text.js';
 
 export const communityCommands: readonly CommandDefinition[] = [
@@ -120,7 +120,7 @@ export const communityCommands: readonly CommandDefinition[] = [
             targetGuildId: guildId,
           },
         });
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           `Country profile saved: **${countryCode}** - ${countryName} - ${displayName}.`,
         );
@@ -149,7 +149,7 @@ export const communityCommands: readonly CommandDefinition[] = [
             targetGuildId: guildId,
           },
         });
-        await replyEphemeral(interaction, `Country profile cleared for \`${guildId}\`.`);
+        await replyPublic(interaction, `Country profile cleared for \`${guildId}\`.`);
         return;
       }
 
@@ -170,14 +170,14 @@ export const communityCommands: readonly CommandDefinition[] = [
                       ? 'members not snapshotted'
                       : `${server.memberCount} members`;
 
-                  return `**${country}** - ${server.displayName} (${members})`;
+                  return `**${country}** - ${server.displayName} - \`${server.guildId}\` (${members})`;
                 })
                 .slice(0, 30)
                 .join('\n'),
         )
         .setTimestamp();
 
-      await replyEphemeral(interaction, { embeds: [embed] });
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
   {
@@ -256,7 +256,7 @@ export const communityCommands: readonly CommandDefinition[] = [
           question,
         });
 
-        await replyEphemeral(interaction, `QOTD posted: ${message.url}\nID: \`${qotdId}\``);
+        await replyPublic(interaction, `QOTD posted: ${message.url}\nID: \`${qotdId}\``);
         return;
       }
 
@@ -268,7 +268,7 @@ export const communityCommands: readonly CommandDefinition[] = [
           ...(channel ? { channelId: channel.id } : {}),
         });
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           closedId ? `Closed QOTD: \`${closedId}\`` : 'No open QOTD was found.',
         );
@@ -276,7 +276,7 @@ export const communityCommands: readonly CommandDefinition[] = [
       }
 
       const recent = await context.services.qotd.listRecent(interaction.guildId);
-      await replyEphemeral(
+      await replyPublic(
         interaction,
         recent.length === 0
           ? 'No QOTD posts yet.'

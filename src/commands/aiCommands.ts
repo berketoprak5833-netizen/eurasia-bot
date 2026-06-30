@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const aiCommands: readonly CommandDefinition[] = [
   {
@@ -65,7 +65,7 @@ export const aiCommands: readonly CommandDefinition[] = [
           guildId: interaction.guildId,
           ...(persona ? { persona } : {}),
         });
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           context.services.ai.isReady()
             ? `AI chat enabled in <#${channel.id}>.`
@@ -82,12 +82,12 @@ export const aiCommands: readonly CommandDefinition[] = [
           guildId: interaction.guildId,
           updatedByDiscordId: interaction.user.id,
         });
-        await replyEphemeral(interaction, `AI chat disabled in <#${channel.id}>.`);
+        await replyPublic(interaction, `AI chat disabled in <#${channel.id}>.`);
         return;
       }
 
       const channels = await context.services.ai.listChannels(interaction.guildId);
-      await replyEphemeral(
+      await replyPublic(
         interaction,
         channels.length === 0
           ? 'No AI channels configured.'

@@ -2,7 +2,7 @@ import { SlashCommandBuilder } from 'discord.js';
 
 import type { RobloxActionType } from '../generated/prisma/enums.js';
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const robloxCommands: readonly CommandDefinition[] = [
   {
@@ -143,7 +143,7 @@ export const robloxCommands: readonly CommandDefinition[] = [
         const user = interaction.options.getUser('user', true);
         const link = await context.services.roblox.getLinkedAccount(user.id);
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           link
             ? `<@${user.id}> is linked to **${link.robloxUsername}** (${link.robloxUserId}).`
@@ -173,7 +173,7 @@ export const robloxCommands: readonly CommandDefinition[] = [
           guildId: interaction.guildId,
         });
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           `Roblox group bound: ${result.groupName ? `**${result.groupName}**` : groupId}.`,
         );
@@ -202,7 +202,7 @@ export const robloxCommands: readonly CommandDefinition[] = [
         ...(roleId ? { roleId } : {}),
       });
 
-      await replyEphemeral(interaction, result.message);
+      await replyPublic(interaction, result.message);
     },
   },
 ];

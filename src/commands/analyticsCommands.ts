@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.
 
 import type { CommandDefinition } from '../types/command.js';
 import { normalizeCountryCode } from '../utils/text.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const analyticsCommands: readonly CommandDefinition[] = [
   {
@@ -28,7 +28,7 @@ export const analyticsCommands: readonly CommandDefinition[] = [
         )
         .setTimestamp();
 
-      await replyEphemeral(interaction, { embeds: [embed] });
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
   {
@@ -40,9 +40,17 @@ export const analyticsCommands: readonly CommandDefinition[] = [
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
       .addStringOption((option) =>
         option
+          .setName('country')
+          .setDescription('Two-letter country code. Defaults to this server if empty.')
+          .setMinLength(2)
+          .setMaxLength(2)
+          .setRequired(false),
+      )
+      .addStringOption((option) =>
+        option
           .setName('country_server')
-          .setDescription('Discord guild ID of the country server.')
-          .setRequired(true),
+          .setDescription('Optional Discord guild ID of the country server.')
+          .setRequired(false),
       ),
     requiredDiscordPermissions: [PermissionFlagsBits.ManageGuild],
     requiredRole: 'COUNTRY_ADMIN',
@@ -54,20 +62,75 @@ export const analyticsCommands: readonly CommandDefinition[] = [
         return;
       }
 
-      const missing = await context.services.analytics.findMissingMembers(
-        context.client,
-        interaction.options.getString('country_server', true),
-        mainGuildId,
-      );
+      const countryCode = normalizeCountryCode(interaction.options.getString('country'));
+      let countryGuildId = interaction.options.getString('country_server') ?? undefined;
+      let countryName = countryGuildId ?? 'this country server';
 
-      await replyEphemeral(
+      if (!countryGuildId && countryCode) {
+        const countryServer = await context.services.analytics.findCountryServerByCode(countryCode);
+
+        if (!countryServer) {
+          await replyEphemeral(
+            interaction,
+            `No active server is configured for country code **${countryCode}**. Use \`/countries set\` first.`,
+          );
+          return;
+        }
+
+        countryGuildId = countryServer.guildId;
+        countryName = countryServer.displayName;
+      }
+
+      if (!countryGuildId) {
+        if (!interaction.inCachedGuild()) {
+          await replyEphemeral(
+            interaction,
+            'Run this inside a country server, or pass a country code/server ID.',
+          );
+          return;
+        }
+
+        const countries = await context.services.analytics.listCountryServers();
+        const currentServer = countries.find((server) => server.guildId === interaction.guildId);
+
+        if (currentServer?.isMain) {
+          await replyEphemeral(
+            interaction,
+            'Run this inside a country server, or use the country option from the main server.',
+          );
+          return;
+        }
+
+        countryGuildId = interaction.guildId;
+        countryName = currentServer?.displayName ?? interaction.guild.name;
+      }
+
+      const missing = await context.services.analytics
+        .findMissingMembers(context.client, countryGuildId, mainGuildId)
+        .catch(async (error: unknown) => {
+          context.logger.warn(
+            { error, countryGuildId, mainGuildId },
+            'Failed to find missing country members',
+          );
+          await replyEphemeral(
+            interaction,
+            'I could not read the member lists. Make sure the bot is in both servers and Server Members Intent is enabled.',
+          );
+          return undefined;
+        });
+
+      if (!missing) {
+        return;
+      }
+
+      await replyPublic(
         interaction,
         missing.length === 0
-          ? 'No missing members found.'
-          : `Missing from main server (${missing.length}): ${missing
+          ? `No missing members found for **${countryName}**.`
+          : `Missing from main server for **${countryName}** (${missing.length}): ${missing
               .slice(0, 30)
               .map((id) => `<@${id}>`)
-              .join(', ')}`,
+              .join(', ')}${missing.length > 30 ? `\nAnd ${missing.length - 30} more.` : ''}`,
       );
     },
   },
@@ -88,7 +151,7 @@ export const analyticsCommands: readonly CommandDefinition[] = [
         )
         .setTimestamp();
 
-      await replyEphemeral(interaction, { embeds: [embed] });
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
 ];

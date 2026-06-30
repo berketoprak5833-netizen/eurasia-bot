@@ -11,7 +11,7 @@ import {
 import type { BotContext } from '../types/context.js';
 import { customIds, parseApplicationTemplateId } from '../utils/customIds.js';
 import { isGuildTextChannel } from '../utils/discord.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export async function handleButtonInteraction(
   interaction: ButtonInteraction,
@@ -62,7 +62,7 @@ export async function handleButtonInteraction(
       guildId: interaction.guildId,
       staffDiscordId: interaction.user.id,
     });
-    await replyEphemeral(interaction, 'Ticket claimed.');
+    await replyPublic(interaction, 'Ticket claimed.');
     return;
   }
 
@@ -143,7 +143,7 @@ export async function handleModalSubmit(
       ...(details ? { details } : {}),
     });
 
-    await replyEphemeral(interaction, `Ticket opened: <#${result.channelId}>`);
+    await replyPublic(interaction, `Ticket opened: <#${result.channelId}>`);
     return;
   }
 
@@ -168,7 +168,7 @@ export async function handleModalSubmit(
       guild: interaction.guild,
       reason: interaction.fields.getTextInputValue('reason'),
     });
-    await replyEphemeral(interaction, 'Ticket closed.');
+    await replyPublic(interaction, 'Ticket closed.');
     return;
   }
 

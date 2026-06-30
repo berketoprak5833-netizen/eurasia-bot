@@ -1,7 +1,7 @@
 import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyPublic } from '../utils/responses.js';
 
 export const staffCommands: readonly CommandDefinition[] = [
   {
@@ -40,7 +40,7 @@ export const staffCommands: readonly CommandDefinition[] = [
         )
         .setTimestamp();
 
-      await replyEphemeral(interaction, { embeds: [embed] });
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
   {
@@ -73,7 +73,7 @@ export const staffCommands: readonly CommandDefinition[] = [
         )
         .setTimestamp();
 
-      await replyEphemeral(interaction, { embeds: [embed] });
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
 ];

@@ -1,7 +1,7 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const managementCommands: readonly CommandDefinition[] = [
   {
@@ -65,7 +65,7 @@ export const managementCommands: readonly CommandDefinition[] = [
             targetGuildId: guildId,
           },
         });
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           enabled
             ? `Management server enabled: **${guild.name}**.`
@@ -76,7 +76,7 @@ export const managementCommands: readonly CommandDefinition[] = [
 
       const servers = await context.services.analytics.listManagementServers();
 
-      await replyEphemeral(
+      await replyPublic(
         interaction,
         servers.length === 0
           ? 'No management servers are configured yet.'

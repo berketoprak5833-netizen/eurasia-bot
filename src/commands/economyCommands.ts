@@ -282,7 +282,7 @@ export const economyCommands: readonly CommandDefinition[] = [
             : {}),
         });
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           `Income source saved for **${target.name}**: ${source.name} L${source.level} = ${formatMoney(
             source.payout,
@@ -298,7 +298,7 @@ export const economyCommands: readonly CommandDefinition[] = [
           sourceKey: interaction.options.getString('source', true),
         });
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           removed
             ? `Income source disabled for **${target.name}**.`
@@ -383,7 +383,7 @@ export const economyCommands: readonly CommandDefinition[] = [
           guildId: target.guildId,
         });
 
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           `Payout interval saved for **${target.name}**. Next payout: ${formatDiscordTime(
             nextPayoutAt,
@@ -414,7 +414,7 @@ export const economyCommands: readonly CommandDefinition[] = [
             reason: interaction.options.getString('reason', true),
           });
 
-          await replyEphemeral(
+          await replyPublic(
             interaction,
             `Balance adjusted for **${target.name}**. New balance: ${formatMoney(balanceAfter)}.`,
           );
@@ -428,7 +428,7 @@ export const economyCommands: readonly CommandDefinition[] = [
       }
 
       const transactions = await context.services.economy.listTransactions(target.guildId);
-      await replyEphemeral(
+      await replyPublic(
         interaction,
         transactions.length === 0
           ? `No economy transactions for **${target.name}** yet.`

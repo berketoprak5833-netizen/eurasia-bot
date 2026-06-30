@@ -12,7 +12,7 @@ import type { ApplicationSubmissionStatus } from '../generated/prisma/enums.js';
 import type { CommandDefinition } from '../types/command.js';
 import { customIds } from '../utils/customIds.js';
 import { isGuildTextChannel } from '../utils/discord.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const applicationCommands: readonly CommandDefinition[] = [
   {
@@ -161,13 +161,13 @@ export const applicationCommands: readonly CommandDefinition[] = [
             templateId: template.id,
           },
         });
-        await replyEphemeral(interaction, `Application panel sent: ${message.url}`);
+        await replyPublic(interaction, `Application panel sent: ${message.url}`);
         return;
       }
 
       if (subcommand === 'pending') {
         const pending = await context.services.applications.listPending(interaction.guildId);
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           pending.length === 0
             ? 'No pending applications.'
@@ -183,7 +183,7 @@ export const applicationCommands: readonly CommandDefinition[] = [
 
       if (subcommand === 'templates') {
         const templates = await context.services.applications.listTemplates(interaction.guildId);
-        await replyEphemeral(
+        await replyPublic(
           interaction,
           templates.length === 0
             ? 'No active application templates.'
@@ -208,7 +208,7 @@ export const applicationCommands: readonly CommandDefinition[] = [
         submissionId: interaction.options.getString('submission_id', true),
         ...(note ? { note } : {}),
       });
-      await replyEphemeral(interaction, 'Application reviewed.');
+      await replyPublic(interaction, 'Application reviewed.');
     },
   },
 ];

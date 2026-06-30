@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.j
 
 import type { CommandDefinition } from '../types/command.js';
 import { isGuildTextChannel } from '../utils/discord.js';
-import { replyEphemeral } from '../utils/responses.js';
+import { replyEphemeral, replyPublic } from '../utils/responses.js';
 
 const defaultWelcome = 'Welcome {user} to {server}.';
 const defaultGoodbye = '{user} left {server}.';
@@ -91,7 +91,7 @@ export const welcomeCommands: readonly CommandDefinition[] = [
             type: 'welcome',
           },
         });
-        await replyEphemeral(interaction, `Welcome messages will go to <#${channel.id}>.`);
+        await replyPublic(interaction, `Welcome messages will go to <#${channel.id}>.`);
         return;
       }
 
@@ -120,12 +120,12 @@ export const welcomeCommands: readonly CommandDefinition[] = [
             type: 'goodbye',
           },
         });
-        await replyEphemeral(interaction, `Goodbye messages will go to <#${channel.id}>.`);
+        await replyPublic(interaction, `Goodbye messages will go to <#${channel.id}>.`);
         return;
       }
 
       const config = await context.services.welcomes.getWelcomeConfig(interaction.guildId);
-      await replyEphemeral(
+      await replyPublic(
         interaction,
         [
           `Welcome channel: ${config.welcomeChannelId ? `<#${config.welcomeChannelId}>` : 'system channel'}`,

@@ -60,9 +60,11 @@ export class AnalyticsService {
   }
 
   public async recordLeave(member: GuildMember | PartialGuildMember): Promise<void> {
+    const resolvedCountryCode = await this.getServerCountryCode(member.guild.id);
+
     await this.prisma.analyticsEvent.create({
       data: {
-        countryCode: null,
+        countryCode: resolvedCountryCode ?? null,
         discordId: member.id,
         eventType: 'member_leave',
         guildId: member.guild.id,
@@ -71,9 +73,11 @@ export class AnalyticsService {
   }
 
   public async captureSnapshot(guild: Guild, countryCode?: string): Promise<void> {
+    const resolvedCountryCode = countryCode ?? (await this.getServerCountryCode(guild.id));
+
     await this.prisma.analyticsSnapshot.create({
       data: {
-        countryCode: countryCode ?? null,
+        countryCode: resolvedCountryCode ?? null,
         guildId: guild.id,
         memberCount: guild.memberCount,
       },
@@ -88,13 +92,10 @@ export class AnalyticsService {
   }> {
     const since = new Date(Date.now() - 7 * 86_400_000);
     const countryFilter = countryCode ? { countryCode } : {};
-    const [servers, snapshot, joins7d, leaves7d] = await Promise.all([
-      this.prisma.server.count({
+    const [servers, joins7d, leaves7d] = await Promise.all([
+      this.prisma.server.findMany({
+        select: { guildId: true },
         where: countryCode ? { countryCode, isActive: true } : { isActive: true },
-      }),
-      this.prisma.analyticsSnapshot.aggregate({
-        _sum: { memberCount: true },
-        where: countryFilter,
       }),
       this.prisma.analyticsEvent.count({
         where: {
@@ -111,12 +112,25 @@ export class AnalyticsService {
         },
       }),
     ]);
+    const latestSnapshots = await Promise.all(
+      servers.map((server) =>
+        this.prisma.analyticsSnapshot.findFirst({
+          orderBy: { capturedAt: 'desc' },
+          select: { memberCount: true },
+          where: { guildId: server.guildId },
+        }),
+      ),
+    );
+    const members = latestSnapshots.reduce(
+      (total, snapshot) => total + (snapshot?.memberCount ?? 0),
+      0,
+    );
 
     return {
       joins7d,
       leaves7d,
-      members: snapshot._sum?.memberCount ?? 0,
-      servers,
+      members,
+      servers: servers.length,
     };
   }
 
@@ -223,6 +237,42 @@ export class AnalyticsService {
     });
 
     return server?.countryCode ?? undefined;
+  }
+
+  public async findCountryServerByCode(countryCode: string): Promise<
+    | {
+        readonly countryCode: string;
+        readonly countryName: string | null;
+        readonly displayName: string;
+        readonly guildId: string;
+      }
+    | undefined
+  > {
+    const server = await this.prisma.server.findFirst({
+      orderBy: { name: 'asc' },
+      select: {
+        countryCode: true,
+        countryName: true,
+        displayName: true,
+        guildId: true,
+        name: true,
+      },
+      where: {
+        countryCode,
+        isActive: true,
+      },
+    });
+
+    if (!server) {
+      return undefined;
+    }
+
+    return {
+      countryCode: server.countryCode ?? countryCode,
+      countryName: server.countryName,
+      displayName: server.displayName ?? server.name,
+      guildId: server.guildId,
+    };
   }
 
   public async listCountryServers(): Promise<
