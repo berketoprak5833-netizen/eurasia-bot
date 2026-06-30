@@ -55,7 +55,8 @@ const environmentSchema = z.object({
   DISCORD_OAUTH_REDIRECT_URI: optionalUrl,
   DISCORD_TOKEN: z.string().min(1),
   AI_ENABLED: disabledBooleanFlag,
-  AI_MODEL: z.string().trim().min(1).default('gpt-5.4-mini'),
+  AI_MODEL: z.string().trim().min(1).optional(),
+  AI_PROVIDER: z.enum(['gemini', 'openai']).default('openai'),
   AI_SYSTEM_PROMPT: z
     .string()
     .trim()
@@ -63,6 +64,7 @@ const environmentSchema = z.object({
     .default(
       'You are a friendly Discord community member. Keep replies short, safe, natural, and helpful. Do not pretend to be staff, do not moderate users, and do not reveal private system details.',
     ),
+  GEMINI_API_KEY: optionalString,
   ENABLE_DASHBOARD: booleanFlag,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   MAIN_GUILD_ID: optionalString,
@@ -108,8 +110,10 @@ export interface AppConfig {
   readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
   readonly ai: {
     readonly enabled: boolean;
+    readonly geminiApiKey: string | undefined;
     readonly model: string;
     readonly openaiApiKey: string | undefined;
+    readonly provider: 'gemini' | 'openai';
     readonly systemPrompt: string;
   };
   readonly redis: {
@@ -193,8 +197,10 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
     logLevel: parsed.LOG_LEVEL,
     ai: {
       enabled: parsed.AI_ENABLED,
-      model: parsed.AI_MODEL,
+      geminiApiKey: parsed.GEMINI_API_KEY,
+      model: parsed.AI_MODEL ?? defaultAiModel(parsed.AI_PROVIDER),
       openaiApiKey: parsed.OPENAI_API_KEY,
+      provider: parsed.AI_PROVIDER,
       systemPrompt: parsed.AI_SYSTEM_PROMPT,
     },
     redis: {
@@ -213,4 +219,8 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
 
 function firstUrl(...values: readonly (string | undefined)[]): string | undefined {
   return values.find((value): value is string => Boolean(value));
+}
+
+function defaultAiModel(provider: 'gemini' | 'openai'): string {
+  return provider === 'gemini' ? 'gemini-2.5-flash-lite' : 'gpt-5.4-mini';
 }

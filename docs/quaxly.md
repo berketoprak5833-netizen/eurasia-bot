@@ -73,15 +73,26 @@ UPSTASH_REDIS_REST_TOKEN=
 
 ## Optional AI Chat
 
-Leave this off until you have an OpenAI API key:
+For a free API option, use the Gemini Developer API:
 
 ```text
-AI_ENABLED=false
+AI_ENABLED=true
+AI_PROVIDER=gemini
+GEMINI_API_KEY=
+AI_MODEL=gemini-2.5-flash-lite
+```
+
+If you prefer OpenAI instead:
+
+```text
+AI_ENABLED=true
+AI_PROVIDER=openai
 OPENAI_API_KEY=
 AI_MODEL=gpt-5.4-mini
 ```
 
-After setting these, use `/ai enable` in Discord to choose the exact channel where the bot may talk.
+After setting these, restart the server, run `/ai test`, then use `/ai enable` in Discord to choose
+the exact channel where the bot may talk.
 
 ## Optional Roblox Group Actions
 

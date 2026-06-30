@@ -72,7 +72,7 @@ export const aiCommands: readonly CommandDefinition[] = [
           interaction,
           context.services.ai.isReady()
             ? `AI chat enabled in <#${channel.id}>.`
-            : `AI chat channel saved for <#${channel.id}>, but AI is not active until AI_ENABLED=true and OPENAI_API_KEY are set.`,
+            : `AI chat channel saved for <#${channel.id}>, but AI is not active until AI_ENABLED=true and the provider API key are set.`,
         );
         return;
       }
