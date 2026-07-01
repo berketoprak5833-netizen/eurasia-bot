@@ -71,6 +71,7 @@ const environmentSchema = z.object({
   AI_ENABLED: disabledBooleanFlag,
   AI_FALLBACK_MODELS: stringList,
   AI_MODEL: z.string().trim().min(1).optional(),
+  AI_NAME_ALIASES: stringList,
   AI_PROVIDER: z.enum(['gemini', 'openai']).default('openai'),
   AI_SYSTEM_PROMPT: z
     .string()
@@ -128,6 +129,7 @@ export interface AppConfig {
     readonly fallbackModels: readonly string[];
     readonly geminiApiKey: string | undefined;
     readonly model: string;
+    readonly nameAliases: readonly string[];
     readonly openaiApiKey: string | undefined;
     readonly provider: 'gemini' | 'openai';
     readonly systemPrompt: string;
@@ -219,6 +221,7 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
           : defaultAiFallbackModels(parsed.AI_PROVIDER),
       geminiApiKey: parsed.GEMINI_API_KEY,
       model: parsed.AI_MODEL ?? defaultAiModel(parsed.AI_PROVIDER),
+      nameAliases: parsed.AI_NAME_ALIASES,
       openaiApiKey: parsed.OPENAI_API_KEY,
       provider: parsed.AI_PROVIDER,
       systemPrompt: parsed.AI_SYSTEM_PROMPT,
@@ -242,9 +245,9 @@ function firstUrl(...values: readonly (string | undefined)[]): string | undefine
 }
 
 function defaultAiModel(provider: 'gemini' | 'openai'): string {
-  return provider === 'gemini' ? 'gemini-2.5-flash-lite' : 'gpt-5.4-mini';
+  return provider === 'gemini' ? 'gemini-3.1-flash-lite' : 'gpt-5.4-mini';
 }
 
 function defaultAiFallbackModels(provider: 'gemini' | 'openai'): readonly string[] {
-  return provider === 'gemini' ? ['gemini-3.1-flash-lite'] : [];
+  return provider === 'gemini' ? ['gemini-2.5-flash-lite'] : [];
 }

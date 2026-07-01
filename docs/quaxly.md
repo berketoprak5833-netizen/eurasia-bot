@@ -79,8 +79,9 @@ For a free API option, use the Gemini Developer API:
 AI_ENABLED=true
 AI_PROVIDER=gemini
 GEMINI_API_KEY=
-AI_MODEL=gemini-2.5-flash-lite
-AI_FALLBACK_MODELS=gemini-3.1-flash-lite
+AI_MODEL=gemini-3.1-flash-lite
+AI_FALLBACK_MODELS=gemini-2.5-flash-lite
+AI_NAME_ALIASES=eurasia,eurasia borders
 ```
 
 If you prefer OpenAI instead:
@@ -92,8 +93,11 @@ OPENAI_API_KEY=
 AI_MODEL=gpt-5.4-mini
 ```
 
-If Gemini says a model is under high demand, the bot retries once and then tries the fallback models
-from `AI_FALLBACK_MODELS`.
+If Gemini says a model is under high demand, the bot immediately tries the fallback models from
+`AI_FALLBACK_MODELS`.
+
+The bot only replies in AI-enabled channels when it is pinged, replied to, called by name or alias,
+or receives a short greeting such as `hi`, `hey`, or `yo`.
 
 After setting these, restart the server, run `/ai test`, then use `/ai enable` in Discord to choose
 the exact channel where the bot may talk.
