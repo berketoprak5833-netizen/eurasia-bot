@@ -38,6 +38,19 @@ If you set `DISCORD_GUILD_ID`, slash commands are registered to that one Discord
 appear almost instantly. If you leave `DISCORD_GUILD_ID` empty, commands are registered globally and
 Discord can take up to an hour to show them.
 
+## Live Diagnostics
+
+After the bot starts, run these in Discord:
+
+```text
+/platform status
+/platform setupcheck
+```
+
+Use `/platform status` to check PostgreSQL, Redis, Discord, AI readiness, memory, uptime, and
+latency. Use `/platform setupcheck` inside a server to see missing country profiles, staff roles,
+welcome/goodbye channels, AI channels, and command-scope warnings.
+
 ## Required Variables
 
 ```text

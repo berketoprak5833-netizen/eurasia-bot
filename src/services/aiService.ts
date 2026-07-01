@@ -4,6 +4,7 @@ import type { AppConfig } from '../config/index.js';
 import type { DatabaseClient } from '../database/prisma.js';
 import type { RedisClient } from '../database/redis.js';
 import { isGuildTextChannel } from '../utils/discord.js';
+import { describeUnknownError } from '../utils/errors.js';
 import type { Logger } from '../utils/logger.js';
 import type { AuditLogService } from './auditLogService.js';
 
@@ -586,54 +587,6 @@ function isSimpleGreeting(value: string): boolean {
   return /^(yo+|hi+|hey+|hello+|sup|wassup|wsg|selam|slm|mrb|merhaba|gm|gn)(\s+(bro|broski|bruh|chat|man|guys|there|bot|eurasia))*$/u.test(
     value,
   );
-}
-
-function describeUnknownError(error: unknown): {
-  readonly errorCode?: string | number;
-  readonly errorModel?: string;
-  readonly errorMessage?: string;
-  readonly errorName?: string;
-  readonly errorStatus?: string | number;
-} {
-  if (error instanceof Error) {
-    return {
-      errorMessage: error.message,
-      errorName: error.name,
-      ...(error instanceof AiProviderError && error.model ? { errorModel: error.model } : {}),
-      ...readErrorField(error, 'code', 'errorCode'),
-      ...readErrorField(error, 'status', 'errorStatus'),
-    };
-  }
-
-  if (typeof error === 'object' && error !== null) {
-    const record = error as Record<string, unknown>;
-    return {
-      ...(typeof record.code === 'string' || typeof record.code === 'number'
-        ? { errorCode: record.code }
-        : {}),
-      ...(typeof record.message === 'string' ? { errorMessage: record.message } : {}),
-      ...(typeof record.name === 'string' ? { errorName: record.name } : {}),
-      ...(typeof record.status === 'string' || typeof record.status === 'number'
-        ? { errorStatus: record.status }
-        : {}),
-    };
-  }
-
-  return { errorMessage: String(error) };
-}
-
-function readErrorField(
-  error: Error,
-  sourceKey: 'code' | 'status',
-  targetKey: 'errorCode' | 'errorStatus',
-): { readonly errorCode?: string | number; readonly errorStatus?: string | number } {
-  const value = (error as Error & Record<typeof sourceKey, unknown>)[sourceKey];
-
-  if (typeof value !== 'string' && typeof value !== 'number') {
-    return {};
-  }
-
-  return { [targetKey]: value };
 }
 
 class AiProviderError extends Error {

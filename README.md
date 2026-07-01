@@ -64,6 +64,7 @@ Staff and operations:
 - `/verify`
 - `/rolesync`
 - `/backup`
+- `/platform`
 - `/roblox`
 - `/ai`
 
@@ -79,6 +80,13 @@ Health check:
 
 ```text
 GET /health
+```
+
+Discord-side diagnostics:
+
+```text
+/platform status
+/platform setupcheck
 ```
 
 Dashboard:

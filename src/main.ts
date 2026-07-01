@@ -5,6 +5,7 @@ import { loadEnvironment } from './config/index.js';
 import { createPrismaClient } from './database/prisma.js';
 import { createRedisClient } from './database/redis.js';
 import { createServices } from './services/index.js';
+import { createIncidentId, describeUnknownError } from './utils/errors.js';
 import { createLogger } from './utils/logger.js';
 
 const config = loadEnvironment();
@@ -13,6 +14,33 @@ const prisma = createPrismaClient(config.database.url, logger);
 const redis = createRedisClient(config.redis, logger);
 const services = createServices({ config, logger, prisma, redis });
 const bot = createBot({ config, logger, prisma, redis, services });
+
+process.on('unhandledRejection', (error: unknown) => {
+  const incidentId = createIncidentId('unhandled');
+
+  logger.error(
+    {
+      err: error,
+      ...describeUnknownError(error),
+      incidentId,
+    },
+    'Unhandled promise rejection',
+  );
+});
+
+process.on('uncaughtException', (error: unknown) => {
+  const incidentId = createIncidentId('uncaught');
+
+  logger.fatal(
+    {
+      err: error,
+      ...describeUnknownError(error),
+      incidentId,
+    },
+    'Uncaught exception',
+  );
+  process.exitCode = 1;
+});
 
 const processes: ManagedProcess[] = [
   {
@@ -37,6 +65,15 @@ if (config.dashboard.enabled) {
 registerProcessLifecycle(processes, logger);
 
 void startProcesses(processes, logger).catch((error: unknown) => {
-  logger.fatal({ error }, 'Application startup failed');
+  const incidentId = createIncidentId('startup');
+
+  logger.fatal(
+    {
+      err: error,
+      ...describeUnknownError(error),
+      incidentId,
+    },
+    'Application startup failed',
+  );
   process.exitCode = 1;
 });

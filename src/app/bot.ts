@@ -8,6 +8,7 @@ import { events } from '../events/index.js';
 import { CooldownManager } from '../security/cooldowns.js';
 import type { ServiceContainer } from '../services/index.js';
 import type { BotContext } from '../types/context.js';
+import { createIncidentId, describeUnknownError } from '../utils/errors.js';
 import type { Logger } from '../utils/logger.js';
 import { CommandRegistry } from './commandRegistry.js';
 import { EventRegistry } from './eventRegistry.js';
@@ -58,7 +59,17 @@ export function createBot(dependencies: BotDependencies): BotApplication {
 
   client.on(Events.InteractionCreate, (interaction) => {
     void interactionRouter(interaction).catch((error: unknown) => {
-      dependencies.logger.error({ error }, 'Interaction handling failed');
+      const incidentId = createIncidentId('router');
+
+      dependencies.logger.error(
+        {
+          err: error,
+          ...describeUnknownError(error),
+          incidentId,
+          interactionId: interaction.id,
+        },
+        'Interaction router crashed',
+      );
     });
   });
 

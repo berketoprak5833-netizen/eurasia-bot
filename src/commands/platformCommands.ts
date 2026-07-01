@@ -1,0 +1,356 @@
+import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+
+import type { CommandDefinition } from '../types/command.js';
+import type { BotContext } from '../types/context.js';
+import { describeUnknownError } from '../utils/errors.js';
+import { replyPublic } from '../utils/responses.js';
+
+type HealthStatus = 'FAIL' | 'PASS' | 'WARN';
+
+interface HealthCheck {
+  readonly details: string;
+  readonly name: string;
+  readonly status: HealthStatus;
+}
+
+export const platformCommands: readonly CommandDefinition[] = [
+  {
+    category: 'platform',
+    cooldownSeconds: 20,
+    data: new SlashCommandBuilder()
+      .setName('platform')
+      .setDescription('Show platform health and setup diagnostics.')
+      .addSubcommand((subcommand) =>
+        subcommand.setName('status').setDescription('Show live platform health.'),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand.setName('setupcheck').setDescription('Check this server setup.'),
+      ),
+    requiredRole: 'GLOBAL_ADMIN',
+    async execute(interaction, context) {
+      const subcommand = interaction.options.getSubcommand();
+
+      if (subcommand === 'setupcheck') {
+        const checks = await buildSetupChecks(context, interaction.guildId ?? undefined);
+        const embed = new EmbedBuilder()
+          .setTitle('Platform setup check')
+          .setColor(statusColor(checks))
+          .setDescription(formatChecks(checks))
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
+        return;
+      }
+
+      const checks = await buildRuntimeChecks(context);
+      const memory = process.memoryUsage();
+      const embed = new EmbedBuilder()
+        .setTitle('Platform status')
+        .setColor(statusColor(checks))
+        .addFields(
+          {
+            inline: false,
+            name: 'Health',
+            value: formatChecks(checks),
+          },
+          {
+            inline: true,
+            name: 'Discord',
+            value: [
+              `Guilds: ${context.client.guilds.cache.size}`,
+              `Members approx: ${context.client.guilds.cache.reduce(
+                (total, guild) => total + guild.memberCount,
+                0,
+              )}`,
+              `WS ping: ${context.client.ws.ping >= 0 ? `${context.client.ws.ping}ms` : 'unknown'}`,
+            ].join('\n'),
+          },
+          {
+            inline: true,
+            name: 'AI',
+            value: [
+              `Enabled: ${context.config.ai.enabled ? 'yes' : 'no'}`,
+              `Provider: ${context.config.ai.provider}`,
+              `Model: ${context.config.ai.model}`,
+              `Fallbacks: ${
+                context.config.ai.fallbackModels.length > 0
+                  ? context.config.ai.fallbackModels.join(', ')
+                  : 'none'
+              }`,
+              `Ready: ${context.services.ai.isReady() ? 'yes' : 'no'}`,
+            ].join('\n'),
+          },
+          {
+            inline: true,
+            name: 'Runtime',
+            value: [
+              `Uptime: ${formatDuration(process.uptime())}`,
+              `Memory: ${formatBytes(memory.rss)}`,
+              `Node: ${process.version}`,
+              `Mode: ${context.config.env}`,
+            ].join('\n'),
+          },
+        )
+        .setFooter({ text: 'Use /platform setupcheck inside a server for configuration checks.' })
+        .setTimestamp();
+
+      await replyPublic(interaction, { embeds: [embed] });
+    },
+  },
+];
+
+async function buildRuntimeChecks(context: BotContext): Promise<readonly HealthCheck[]> {
+  const [database, redis] = await Promise.all([
+    measureCheck('Database', async () => {
+      await context.prisma.$queryRaw`SELECT 1`;
+    }),
+    measureCheck('Redis', async () => {
+      await context.redis.ping();
+    }),
+  ]);
+
+  const discordReady: HealthCheck = context.client.isReady()
+    ? {
+        details: `Logged in as ${context.client.user.tag}.`,
+        name: 'Discord client',
+        status: 'PASS',
+      }
+    : {
+        details: 'Discord client is not ready.',
+        name: 'Discord client',
+        status: 'FAIL',
+      };
+
+  const aiReady: HealthCheck = context.config.ai.enabled
+    ? context.services.ai.isReady()
+      ? {
+          details: `${context.config.ai.provider}/${context.config.ai.model} is configured.`,
+          name: 'AI config',
+          status: 'PASS',
+        }
+      : {
+          details: 'AI is enabled but the provider API key is missing.',
+          name: 'AI config',
+          status: 'FAIL',
+        }
+    : {
+        details: 'AI is disabled.',
+        name: 'AI config',
+        status: 'WARN',
+      };
+
+  return [database, redis, discordReady, aiReady];
+}
+
+async function buildSetupChecks(
+  context: BotContext,
+  guildId: string | undefined,
+): Promise<readonly HealthCheck[]> {
+  const checks: HealthCheck[] = [];
+  const runtimeChecks = await buildRuntimeChecks(context);
+  checks.push(...runtimeChecks);
+
+  if (!guildId) {
+    checks.push({
+      details: 'Run this command inside a Discord server.',
+      name: 'Current server',
+      status: 'FAIL',
+    });
+
+    return checks;
+  }
+
+  const currentGuild = await context.client.guilds.fetch(guildId).catch(() => undefined);
+  const mainGuildId = context.config.discord.mainGuildId;
+  const countries = await context.services.analytics.listCountryServers();
+  const currentProfile = countries.find((server) => server.guildId === guildId);
+  const managementServers = await context.services.analytics.listManagementServers();
+  const isManagement = managementServers.some((server) => server.guildId === guildId);
+  const roleMappings = await context.services.roleSync.listRoleMappings(guildId);
+  const welcomeConfig = await context.services.welcomes.getWelcomeConfig(guildId);
+  const aiChannels = await context.services.ai.listChannels(guildId);
+
+  checks.push(
+    currentGuild
+      ? {
+          details: `Bot can see ${currentGuild.name}.`,
+          name: 'Current server',
+          status: 'PASS',
+        }
+      : {
+          details: 'Bot cannot fetch this server.',
+          name: 'Current server',
+          status: 'FAIL',
+        },
+  );
+
+  checks.push(
+    mainGuildId
+      ? context.client.guilds.cache.has(mainGuildId)
+        ? {
+            details: `Main server configured: ${mainGuildId}.`,
+            name: 'Main server',
+            status: 'PASS',
+          }
+        : {
+            details: `MAIN_GUILD_ID is set to ${mainGuildId}, but the bot is not in that server.`,
+            name: 'Main server',
+            status: 'FAIL',
+          }
+      : {
+          details: 'MAIN_GUILD_ID is missing.',
+          name: 'Main server',
+          status: 'WARN',
+        },
+  );
+
+  checks.push(
+    currentProfile?.countryCode || currentProfile?.isMain || isManagement
+      ? {
+          details: currentProfile?.countryCode
+            ? `Country profile: ${currentProfile.countryCode} - ${
+                currentProfile.countryName ?? currentProfile.displayName
+              }.`
+            : isManagement
+              ? 'This server is marked as a management server.'
+              : 'This server is marked as the main server.',
+          name: 'Server profile',
+          status: 'PASS',
+        }
+      : {
+          details:
+            'No country/main/management profile found. Use /countries set or /management set.',
+          name: 'Server profile',
+          status: 'WARN',
+        },
+  );
+
+  checks.push(
+    roleMappings.length > 0
+      ? {
+          details: `${roleMappings.length} staff role mapping(s) configured.`,
+          name: 'Staff roles',
+          status: 'PASS',
+        }
+      : {
+          details: 'No staff roles configured. Use /staffroles set.',
+          name: 'Staff roles',
+          status: 'WARN',
+        },
+  );
+
+  checks.push(
+    welcomeConfig.welcomeChannelId && welcomeConfig.goodbyeChannelId
+      ? {
+          details: 'Welcome and goodbye channels are configured.',
+          name: 'Welcome system',
+          status: 'PASS',
+        }
+      : {
+          details: 'Welcome or goodbye channel is missing. Use /welcome set and /welcome goodbye.',
+          name: 'Welcome system',
+          status: 'WARN',
+        },
+  );
+
+  checks.push(
+    aiChannels.some((channel) => channel.enabled)
+      ? {
+          details: `${aiChannels.filter((channel) => channel.enabled).length} AI channel(s) enabled.`,
+          name: 'AI channels',
+          status: 'PASS',
+        }
+      : {
+          details: 'No AI channels enabled. Use /ai enable.',
+          name: 'AI channels',
+          status: context.config.ai.enabled ? 'WARN' : 'PASS',
+        },
+  );
+
+  checks.push(
+    context.config.discord.guildId
+      ? {
+          details: `Slash commands are registered only to guild ${context.config.discord.guildId}.`,
+          name: 'Command scope',
+          status: 'WARN',
+        }
+      : {
+          details: 'Slash commands are registered globally.',
+          name: 'Command scope',
+          status: 'PASS',
+        },
+  );
+
+  return checks;
+}
+
+async function measureCheck(name: string, check: () => Promise<void>): Promise<HealthCheck> {
+  const startedAt = Date.now();
+
+  try {
+    await check();
+
+    return {
+      details: `OK in ${Date.now() - startedAt}ms.`,
+      name,
+      status: 'PASS',
+    };
+  } catch (error: unknown) {
+    const details = describeUnknownError(error);
+
+    return {
+      details: details.errorMessage ?? 'Check failed.',
+      name,
+      status: 'FAIL',
+    };
+  }
+}
+
+function formatChecks(checks: readonly HealthCheck[]): string {
+  return checks
+    .map((check) => `**${check.status}** ${check.name}: ${check.details}`)
+    .join('\n')
+    .slice(0, 4000);
+}
+
+function statusColor(checks: readonly HealthCheck[]): number {
+  if (checks.some((check) => check.status === 'FAIL')) {
+    return 0xeb5757;
+  }
+
+  if (checks.some((check) => check.status === 'WARN')) {
+    return 0xf2c94c;
+  }
+
+  return 0x27ae60;
+}
+
+function formatBytes(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unitIndex = 0;
+
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+
+  return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+}
+
+function formatDuration(secondsInput: number): string {
+  const seconds = Math.floor(secondsInput);
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+
+  return `${minutes}m`;
+}
