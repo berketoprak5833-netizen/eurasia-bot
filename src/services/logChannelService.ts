@@ -13,23 +13,30 @@ import type { AuditLogService } from './auditLogService.js';
 
 export type LogChannelType =
   | 'ai'
+  | 'applications'
+  | 'backups'
   | 'economy'
   | 'members'
+  | 'messaging'
   | 'moderation'
+  | 'roles'
   | 'security'
   | 'system'
-  | 'tickets';
+  | 'tickets'
+  | 'verification';
 
 export interface LogChannelConfig {
   readonly categoryId: string;
   readonly channels: Partial<Record<LogChannelType, string>>;
 }
 
-const logChannelDefinitions: readonly {
+export interface LogChannelDefinition {
   readonly key: LogChannelType;
   readonly name: string;
   readonly topic: string;
-}[] = [
+}
+
+export const logChannelDefinitions: readonly LogChannelDefinition[] = [
   {
     key: 'moderation',
     name: 'mod-logs',
@@ -41,9 +48,19 @@ const logChannelDefinitions: readonly {
     topic: 'Ticket creation, claims, closes, and support workflow events.',
   },
   {
+    key: 'applications',
+    name: 'application-logs',
+    topic: 'Application panels, submissions, reviews, approvals, and rejections.',
+  },
+  {
     key: 'members',
     name: 'member-logs',
     topic: 'Member joins, leaves, verification, and country analytics events.',
+  },
+  {
+    key: 'verification',
+    name: 'verification-logs',
+    topic: 'Captcha attempts, country selection, Roblox verification, and anti-alt checks.',
   },
   {
     key: 'security',
@@ -61,6 +78,21 @@ const logChannelDefinitions: readonly {
     topic: 'AI channel configuration and AI runtime warnings.',
   },
   {
+    key: 'messaging',
+    name: 'message-logs',
+    topic: 'Bot say/embed message sends, edits, and deletes.',
+  },
+  {
+    key: 'roles',
+    name: 'role-logs',
+    topic: 'Staff role mappings and role synchronization events.',
+  },
+  {
+    key: 'backups',
+    name: 'backup-logs',
+    topic: 'Server backup creation and restore activity.',
+  },
+  {
     key: 'system',
     name: 'system-logs',
     topic: 'Bot setup, platform status, configuration, and system events.',
@@ -72,6 +104,10 @@ export class LogChannelService {
     private readonly prisma: DatabaseClient,
     private readonly auditLogs: AuditLogService,
   ) {}
+
+  public listDefinitions(): readonly LogChannelDefinition[] {
+    return logChannelDefinitions;
+  }
 
   public async setupCategory(input: {
     readonly actorDiscordId: string;
@@ -176,6 +212,40 @@ export class LogChannelService {
     });
 
     return { categoryId: category.id, channels, createdChannels };
+  }
+
+  public async setChannel(input: {
+    readonly actorDiscordId: string;
+    readonly channel: GuildTextBasedChannel;
+    readonly guild: Guild;
+    readonly type: LogChannelType;
+  }): Promise<LogChannelConfig> {
+    const current = await this.getConfig(input.guild.id);
+    const nextConfig: LogChannelConfig = {
+      categoryId: current?.categoryId ?? input.channel.parentId ?? input.channel.id,
+      channels: {
+        ...(current?.channels ?? {}),
+        [input.type]: input.channel.id,
+      },
+    };
+
+    await this.saveConfig(input.guild.id, input.actorDiscordId, nextConfig);
+    await this.auditLogs.record({
+      action: 'CONFIG_UPDATED',
+      actorDiscordId: input.actorDiscordId,
+      guildId: input.guild.id,
+      metadata: {
+        channelId: input.channel.id,
+        logType: input.type,
+        type: 'log_channel_mapping',
+      },
+    });
+    await this.sendLog(input.guild, input.type, {
+      description: `<@${input.actorDiscordId}> mapped **${input.type}** logs to <#${input.channel.id}>.`,
+      title: 'Log channel mapped',
+    });
+
+    return nextConfig;
   }
 
   public async getConfig(guildId: string): Promise<LogChannelConfig | undefined> {

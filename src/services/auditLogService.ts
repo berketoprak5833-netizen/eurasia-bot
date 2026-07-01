@@ -28,4 +28,36 @@ export class AuditLogService {
       },
     });
   }
+
+  public async listRecent(input: {
+    readonly action?: AuditAction;
+    readonly guildId?: string;
+    readonly limit?: number;
+  }): Promise<
+    readonly {
+      readonly action: AuditAction;
+      readonly actorDiscordId: string | null;
+      readonly createdAt: Date;
+      readonly guildId: string | null;
+      readonly id: string;
+      readonly targetDiscordId: string | null;
+    }[]
+  > {
+    return this.prisma.auditLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        action: true,
+        actorDiscordId: true,
+        createdAt: true,
+        guildId: true,
+        id: true,
+        targetDiscordId: true,
+      },
+      take: Math.min(Math.max(input.limit ?? 10, 1), 20),
+      where: {
+        ...(input.action ? { action: input.action } : {}),
+        ...(input.guildId ? { guildId: input.guildId } : {}),
+      },
+    });
+  }
 }

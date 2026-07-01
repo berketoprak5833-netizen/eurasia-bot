@@ -2,6 +2,7 @@ import { AuditLogEvent, type Guild, type GuildAuditLogsEntry } from 'discord.js'
 
 import type { RedisClient } from '../database/redis.js';
 import type { AuditLogService } from './auditLogService.js';
+import type { LogChannelService } from './logChannelService.js';
 import type { StaffService } from './staffService.js';
 
 const protectedActions = new Set<AuditLogEvent>([
@@ -20,6 +21,7 @@ export class AntiNukeService {
     private readonly redis: RedisClient,
     private readonly auditLogs: AuditLogService,
     private readonly staff: StaffService,
+    private readonly logChannels: LogChannelService,
   ) {}
 
   public async inspectAuditLog(entry: GuildAuditLogsEntry, guild: Guild): Promise<void> {
@@ -60,6 +62,16 @@ export class AntiNukeService {
         metadata: { automated: true, auditAction: entry.action },
         staffDiscordId: 'system',
         targetId: entry.executorId,
+      }),
+      this.logChannels.sendLog(guild, 'security', {
+        color: 0xeb5757,
+        description: `<@${entry.executorId}> triggered anti-nuke protection.`,
+        fields: [
+          { name: 'Audit action', value: String(entry.action), inline: true },
+          { name: 'Count', value: String(count), inline: true },
+          { name: 'Target', value: entry.targetId ? `\`${entry.targetId}\`` : 'unknown' },
+        ],
+        title: 'Anti-nuke action',
       }),
     ]);
   }

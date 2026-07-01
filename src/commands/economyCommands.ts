@@ -345,6 +345,15 @@ export const economyCommands: readonly CommandDefinition[] = [
             source.payout,
           )} per payout.`,
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'economy', {
+          color: 0x27ae60,
+          description: `<@${interaction.user.id}> saved **${source.name}** for **${target.name}**.`,
+          fields: [
+            { name: 'Level', value: String(source.level), inline: true },
+            { name: 'Payout', value: formatMoney(source.payout), inline: true },
+          ],
+          title: 'Economy source saved',
+        });
         return;
       }
 
@@ -361,6 +370,20 @@ export const economyCommands: readonly CommandDefinition[] = [
             ? `Income source disabled for **${target.name}**.`
             : 'That source was not active.',
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'economy', {
+          color: removed ? 0xf2c94c : 0x828282,
+          description: removed
+            ? `<@${interaction.user.id}> disabled an income source for **${target.name}**.`
+            : `<@${interaction.user.id}> tried to disable an inactive income source for **${target.name}**.`,
+          fields: [
+            {
+              name: 'Source',
+              value: interaction.options.getString('source', true),
+              inline: true,
+            },
+          ],
+          title: removed ? 'Economy source disabled' : 'Economy source not active',
+        });
         return;
       }
 
@@ -471,6 +494,19 @@ export const economyCommands: readonly CommandDefinition[] = [
             nextPayoutAt,
           )}.`,
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'economy', {
+          color: 0x2f80ed,
+          description: `<@${interaction.user.id}> changed **${target.name}** payout interval.`,
+          fields: [
+            {
+              name: 'Interval',
+              value: `${interaction.options.getInteger('days', true)} days`,
+              inline: true,
+            },
+            { name: 'Next payout', value: formatDiscordTime(nextPayoutAt), inline: true },
+          ],
+          title: 'Economy interval updated',
+        });
         return;
       }
 
@@ -524,19 +560,26 @@ export const economyCommands: readonly CommandDefinition[] = [
       }
 
       const transactions = await context.services.economy.listTransactions(target.guildId);
-      await replyPublic(
-        interaction,
-        transactions.length === 0
-          ? `No economy transactions for **${target.name}** yet.`
-          : transactions
-              .map(
-                (transaction) =>
-                  `${transaction.type}: ${formatMoney(transaction.amount)} | balance ${formatMoney(
-                    transaction.balanceAfter,
-                  )} | ${transaction.reason}`,
-              )
-              .join('\n'),
-      );
+      const embed = new EmbedBuilder()
+        .setTitle(`${target.name} transactions`)
+        .setColor(transactions.length === 0 ? 0xf2c94c : 0x2f80ed)
+        .setDescription(
+          transactions.length === 0
+            ? `No economy transactions for **${target.name}** yet.`
+            : transactions
+                .map(
+                  (transaction) =>
+                    `**${transaction.type}** ${formatDiscordTime(
+                      transaction.createdAt,
+                    )}\n${formatMoney(transaction.amount)} | Balance ${formatMoney(
+                      transaction.balanceAfter,
+                    )}\n${transaction.reason}`,
+                )
+                .join('\n\n'),
+        )
+        .setTimestamp();
+
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
 ];

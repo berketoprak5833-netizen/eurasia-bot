@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { ChannelType, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
 import { isGuildTextChannel } from '../utils/discord.js';
@@ -135,15 +135,26 @@ export const welcomeCommands: readonly CommandDefinition[] = [
       }
 
       const config = await context.services.welcomes.getWelcomeConfig(interaction.guildId);
-      await replyPublic(
-        interaction,
-        [
-          `Welcome channel: ${config.welcomeChannelId ? `<#${config.welcomeChannelId}>` : 'system channel'}`,
-          `Welcome message: ${config.welcome ?? defaultWelcome}`,
-          `Goodbye channel: ${config.goodbyeChannelId ? `<#${config.goodbyeChannelId}>` : 'system channel'}`,
-          `Goodbye message: ${config.goodbye ?? defaultGoodbye}`,
-        ].join('\n'),
-      );
+      const embed = new EmbedBuilder()
+        .setTitle('Welcome configuration')
+        .setColor(0x2f80ed)
+        .addFields(
+          {
+            name: 'Welcome channel',
+            value: config.welcomeChannelId ? `<#${config.welcomeChannelId}>` : 'system channel',
+            inline: true,
+          },
+          {
+            name: 'Goodbye channel',
+            value: config.goodbyeChannelId ? `<#${config.goodbyeChannelId}>` : 'system channel',
+            inline: true,
+          },
+          { name: 'Welcome message', value: config.welcome ?? defaultWelcome },
+          { name: 'Goodbye message', value: config.goodbye ?? defaultGoodbye },
+        )
+        .setTimestamp();
+
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
 ];

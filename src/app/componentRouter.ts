@@ -226,6 +226,12 @@ export async function handleModalSubmit(
       submissionId: submission.id,
       templateName: submission.templateName,
     });
+    await context.services.logChannels.sendLog(interaction.guild, 'applications', {
+      color: 0x2f80ed,
+      description: `<@${interaction.user.id}> submitted **${submission.templateName}**.`,
+      fields: [{ name: 'Submission ID', value: submission.id, inline: true }],
+      title: 'Application submitted',
+    });
     await replyEphemeral(interaction, 'Application submitted.');
     return;
   }

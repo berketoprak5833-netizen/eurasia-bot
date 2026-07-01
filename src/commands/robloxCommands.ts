@@ -121,6 +121,15 @@ export const robloxCommands: readonly CommandDefinition[] = [
             'Then run `/roblox verify confirm`.',
           ].join('\n'),
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'verification', {
+          color: 0x2f80ed,
+          description: `<@${interaction.user.id}> started Roblox verification for **${challenge.robloxUsername}**.`,
+          fields: [
+            { name: 'Roblox user ID', value: challenge.robloxUserId, inline: true },
+            { name: 'Challenge ID', value: challenge.id, inline: true },
+          ],
+          title: 'Roblox verification started',
+        });
         return;
       }
 
@@ -136,6 +145,16 @@ export const robloxCommands: readonly CommandDefinition[] = [
             ? `Roblox verified: **${result.robloxUsername}**.`
             : 'No valid verification was found. Make sure the code is in your Roblox profile description.',
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'verification', {
+          color: result ? 0x27ae60 : 0xeb5757,
+          description: result
+            ? `<@${interaction.user.id}> verified Roblox account **${result.robloxUsername}**.`
+            : `<@${interaction.user.id}> failed Roblox verification confirmation.`,
+          ...(result
+            ? { fields: [{ name: 'Roblox user ID', value: result.robloxUserId, inline: true }] }
+            : {}),
+          title: result ? 'Roblox verified' : 'Roblox verification failed',
+        });
         return;
       }
 
@@ -177,6 +196,14 @@ export const robloxCommands: readonly CommandDefinition[] = [
           interaction,
           `Roblox group bound: ${result.groupName ? `**${result.groupName}**` : groupId}.`,
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'roles', {
+          color: 0x27ae60,
+          description: `<@${interaction.user.id}> bound Roblox group ${
+            result.groupName ? `**${result.groupName}**` : `\`${groupId}\``
+          }.`,
+          fields: [{ name: 'Group ID', value: groupId, inline: true }],
+          title: 'Roblox group bound',
+        });
         return;
       }
 
@@ -203,6 +230,20 @@ export const robloxCommands: readonly CommandDefinition[] = [
       });
 
       await replyPublic(interaction, result.message);
+      await context.services.logChannels.sendLog(interaction.guild, 'roles', {
+        color: 0xf2c94c,
+        description: `<@${interaction.user.id}> requested Roblox **${actionType}** for <@${target.id}>.`,
+        fields: [
+          { name: 'Roblox user ID', value: linked.robloxUserId, inline: true },
+          {
+            name: 'Group ID',
+            value: interaction.options.getString('group_id', true),
+            inline: true,
+          },
+          { name: 'Result', value: result.message },
+        ],
+        title: 'Roblox group action',
+      });
     },
   },
 ];

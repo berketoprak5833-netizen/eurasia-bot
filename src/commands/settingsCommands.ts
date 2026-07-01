@@ -1,7 +1,14 @@
-import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { ChannelType, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
+import { logChannelDefinitions, type LogChannelType } from '../services/logChannelService.js';
 import type { CommandDefinition } from '../types/command.js';
+import { isGuildTextChannel } from '../utils/discord.js';
 import { replyEphemeral, replyPublic } from '../utils/responses.js';
+
+const logTypeChoices = logChannelDefinitions.map((definition) => ({
+  name: definition.key,
+  value: definition.key,
+}));
 
 export const settingsCommands: readonly CommandDefinition[] = [
   {
@@ -16,6 +23,9 @@ export const settingsCommands: readonly CommandDefinition[] = [
           .setName('logs')
           .setDescription('Configure server logging.')
           .addSubcommand((subcommand) =>
+            subcommand.setName('show').setDescription('Show the current log-channel setup.'),
+          )
+          .addSubcommand((subcommand) =>
             subcommand
               .setName('category')
               .setDescription('Create and save a full log-channel category.')
@@ -25,6 +35,25 @@ export const settingsCommands: readonly CommandDefinition[] = [
                   .setDescription('Category name.')
                   .setMaxLength(80)
                   .setRequired(false),
+              ),
+          )
+          .addSubcommand((subcommand) =>
+            subcommand
+              .setName('channel')
+              .setDescription('Map one log type to an existing channel.')
+              .addStringOption((option) =>
+                option
+                  .setName('type')
+                  .setDescription('Log type.')
+                  .setRequired(true)
+                  .addChoices(...logTypeChoices),
+              )
+              .addChannelOption((option) =>
+                option
+                  .setName('channel')
+                  .setDescription('Channel for this log type.')
+                  .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+                  .setRequired(true),
               ),
           ),
       ),
@@ -59,6 +88,53 @@ export const settingsCommands: readonly CommandDefinition[] = [
             })),
           )
           .setFooter({ text: `${result.createdChannels} new channel(s) created.` })
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
+        return;
+      }
+
+      if (group === 'logs' && subcommand === 'channel') {
+        const selectedChannel = interaction.options.getChannel('channel', true);
+        const channel = await interaction.guild.channels.fetch(selectedChannel.id);
+
+        if (!isGuildTextChannel(channel)) {
+          await replyEphemeral(interaction, 'Choose a text or announcement channel.');
+          return;
+        }
+
+        const type = interaction.options.getString('type', true) as LogChannelType;
+        await context.services.logChannels.setChannel({
+          actorDiscordId: interaction.user.id,
+          channel,
+          guild: interaction.guild,
+          type,
+        });
+
+        await replyPublic(interaction, `**${type}** logs will now go to <#${channel.id}>.`);
+        return;
+      }
+
+      if (group === 'logs' && subcommand === 'show') {
+        const config = await context.services.logChannels.getConfig(interaction.guildId);
+        const definitions = context.services.logChannels.listDefinitions();
+        const embed = new EmbedBuilder()
+          .setTitle('Log channel setup')
+          .setColor(config ? 0x27ae60 : 0xf2c94c)
+          .setDescription(
+            config
+              ? `Category: <#${config.categoryId}>`
+              : 'No log setup found yet. Run `/set logs category` first.',
+          )
+          .addFields(
+            definitions.map((definition) => ({
+              inline: true,
+              name: definition.key,
+              value: config?.channels[definition.key]
+                ? `<#${config.channels[definition.key]}>`
+                : 'Not set',
+            })),
+          )
           .setTimestamp();
 
         await replyPublic(interaction, { embeds: [embed] });

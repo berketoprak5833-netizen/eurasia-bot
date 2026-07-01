@@ -120,6 +120,15 @@ export const communityCommands: readonly CommandDefinition[] = [
             targetGuildId: guildId,
           },
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: 0x27ae60,
+          description: `<@${interaction.user.id}> mapped **${displayName}** to **${countryCode}**.`,
+          fields: [
+            { name: 'Country', value: countryName, inline: true },
+            { name: 'Server', value: `\`${guildId}\``, inline: true },
+          ],
+          title: 'Country profile saved',
+        });
         await replyPublic(
           interaction,
           `Country profile saved: **${countryCode}** - ${countryName} - ${displayName}.`,
@@ -148,6 +157,11 @@ export const communityCommands: readonly CommandDefinition[] = [
             clearedCountryProfile: true,
             targetGuildId: guildId,
           },
+        });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: 0xf2c94c,
+          description: `<@${interaction.user.id}> cleared the country profile for \`${guildId}\`.`,
+          title: 'Country profile cleared',
         });
         await replyPublic(interaction, `Country profile cleared for \`${guildId}\`.`);
         return;
@@ -257,6 +271,15 @@ export const communityCommands: readonly CommandDefinition[] = [
         });
 
         await replyPublic(interaction, `QOTD posted: ${message.url}\nID: \`${qotdId}\``);
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: 0xf2c94c,
+          description: `<@${interaction.user.id}> posted QOTD in <#${channel.id}>.`,
+          fields: [
+            { name: 'QOTD ID', value: qotdId, inline: true },
+            { name: 'Question', value: question },
+          ],
+          title: 'QOTD posted',
+        });
         return;
       }
 
@@ -272,6 +295,13 @@ export const communityCommands: readonly CommandDefinition[] = [
           interaction,
           closedId ? `Closed QOTD: \`${closedId}\`` : 'No open QOTD was found.',
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: closedId ? 0x27ae60 : 0x828282,
+          description: closedId
+            ? `<@${interaction.user.id}> closed QOTD \`${closedId}\`.`
+            : `<@${interaction.user.id}> tried to close QOTD, but none was open.`,
+          title: closedId ? 'QOTD closed' : 'QOTD close skipped',
+        });
         return;
       }
 

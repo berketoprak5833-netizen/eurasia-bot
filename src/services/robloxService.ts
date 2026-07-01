@@ -24,6 +24,7 @@ export class RobloxService {
   }): Promise<{
     readonly code: string;
     readonly expiresAt: Date;
+    readonly id: string;
     readonly robloxUserId: string;
     readonly robloxUsername: string;
   }> {
@@ -31,7 +32,7 @@ export class RobloxService {
     const code = `EURASIA-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const expiresAt = new Date(Date.now() + 60 * 60_000);
 
-    await this.prisma.robloxVerificationChallenge.create({
+    const challenge = await this.prisma.robloxVerificationChallenge.create({
       data: {
         code,
         discordId: input.discordId,
@@ -45,6 +46,7 @@ export class RobloxService {
     return {
       code,
       expiresAt,
+      id: challenge.id,
       robloxUserId: robloxUser.id,
       robloxUsername: robloxUser.name,
     };
@@ -53,7 +55,13 @@ export class RobloxService {
   public async confirmVerification(input: {
     readonly discordId: string;
     readonly guildId: string;
-  }): Promise<{ readonly robloxUsername: string } | undefined> {
+  }): Promise<
+    | {
+        readonly robloxUserId: string;
+        readonly robloxUsername: string;
+      }
+    | undefined
+  > {
     const challenge = await this.prisma.robloxVerificationChallenge.findFirst({
       orderBy: { createdAt: 'desc' },
       where: {
@@ -113,7 +121,10 @@ export class RobloxService {
       }),
     ]);
 
-    return { robloxUsername: challenge.robloxUsername };
+    return {
+      robloxUserId: challenge.robloxUserId,
+      robloxUsername: challenge.robloxUsername,
+    };
   }
 
   public async getLinkedAccount(discordId: string): Promise<

@@ -61,8 +61,8 @@ export function createServices(input: {
   return {
     analytics: new AnalyticsService(input.prisma),
     announcements: new AnnouncementService(input.prisma, auditLogs, staff),
-    antiNuke: new AntiNukeService(input.redis, auditLogs, staff),
-    antiRaid: new AntiRaidService(input.redis, auditLogs, staff),
+    antiNuke: new AntiNukeService(input.redis, auditLogs, staff, logChannels),
+    antiRaid: new AntiRaidService(input.redis, auditLogs, staff, logChannels),
     ai: new AiService(input.config.ai, input.prisma, input.redis, auditLogs, input.logger),
     applications: new ApplicationService(input.prisma, auditLogs, staff),
     auditLogs,

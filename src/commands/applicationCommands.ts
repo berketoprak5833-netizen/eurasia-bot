@@ -161,54 +161,90 @@ export const applicationCommands: readonly CommandDefinition[] = [
             templateId: template.id,
           },
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'applications', {
+          color: 0x27ae60,
+          description: `<@${interaction.user.id}> sent **${template.name}** applications in <#${channel.id}>.`,
+          fields: [
+            { name: 'Template ID', value: template.id, inline: true },
+            { name: 'Questions', value: String(template.questions.length), inline: true },
+          ],
+          title: 'Application panel sent',
+        });
         await replyPublic(interaction, `Application panel sent: ${message.url}`);
         return;
       }
 
       if (subcommand === 'pending') {
         const pending = await context.services.applications.listPending(interaction.guildId);
-        await replyPublic(
-          interaction,
-          pending.length === 0
-            ? 'No pending applications.'
-            : pending
-                .map(
-                  (submission) =>
-                    `\`${submission.id}\` - <@${submission.applicantDiscordId}> - ${submission.createdAt.toISOString()}`,
-                )
-                .join('\n'),
-        );
+        const embed = new EmbedBuilder()
+          .setTitle('Pending applications')
+          .setColor(pending.length === 0 ? 0x27ae60 : 0xf2c94c)
+          .setDescription(
+            pending.length === 0
+              ? 'No pending applications.'
+              : pending
+                  .map(
+                    (submission, index) =>
+                      `**#${index + 1}** \`${submission.id}\`\nApplicant: <@${
+                        submission.applicantDiscordId
+                      }> | Created ${formatDiscordTime(submission.createdAt)}`,
+                  )
+                  .join('\n\n'),
+          )
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
         return;
       }
 
       if (subcommand === 'templates') {
         const templates = await context.services.applications.listTemplates(interaction.guildId);
-        await replyPublic(
-          interaction,
-          templates.length === 0
-            ? 'No active application templates.'
-            : templates
-                .map(
-                  (template) =>
-                    `\`${template.id}\` - **${template.name}** (${template.questions.length} questions)`,
-                )
-                .join('\n'),
-        );
+        const embed = new EmbedBuilder()
+          .setTitle('Application templates')
+          .setColor(templates.length === 0 ? 0xf2c94c : 0x2f80ed)
+          .setDescription(
+            templates.length === 0
+              ? 'No active application templates.'
+              : templates
+                  .map(
+                    (template, index) =>
+                      `**#${index + 1}** **${template.name}**\nID: \`${template.id}\` | Questions: ${
+                        template.questions.length
+                      }${
+                        template.reviewChannelId ? ` | Reviews: <#${template.reviewChannelId}>` : ''
+                      }`,
+                  )
+                  .join('\n\n'),
+          )
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
         return;
       }
 
       const note = interaction.options.getString('note');
+      const decision = interaction.options.getString('decision', true) as Extract<
+        ApplicationSubmissionStatus,
+        'APPROVED' | 'REJECTED'
+      >;
+
       await context.services.applications.review({
         guildId: interaction.guildId,
         reviewerDiscordId: interaction.user.id,
-        status: interaction.options.getString('decision', true) as Extract<
-          ApplicationSubmissionStatus,
-          'APPROVED' | 'REJECTED'
-        >,
+        status: decision,
         submissionId: interaction.options.getString('submission_id', true),
         ...(note ? { note } : {}),
       });
-      await replyPublic(interaction, 'Application reviewed.');
+      await context.services.logChannels.sendLog(interaction.guild, 'applications', {
+        color: decision === 'APPROVED' ? 0x27ae60 : 0xeb5757,
+        description: `<@${interaction.user.id}> marked application \`${interaction.options.getString(
+          'submission_id',
+          true,
+        )}\` as **${decision}**.`,
+        ...(note ? { fields: [{ name: 'Note', value: note }] } : {}),
+        title: 'Application reviewed',
+      });
+      await replyPublic(interaction, `Application marked **${decision}**.`);
     },
   },
 ];
@@ -219,4 +255,8 @@ function parseQuestions(raw: string): readonly string[] {
     .map((question) => question.trim())
     .filter(Boolean)
     .slice(0, 5);
+}
+
+function formatDiscordTime(date: Date): string {
+  return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
 }

@@ -3,7 +3,7 @@ import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import type { CommandDefinition } from '../types/command.js';
 import type { BotContext } from '../types/context.js';
 import { describeUnknownError } from '../utils/errors.js';
-import { replyPublic } from '../utils/responses.js';
+import { deferPublic, replyPublic } from '../utils/responses.js';
 
 type HealthStatus = 'FAIL' | 'PASS' | 'WARN';
 
@@ -25,6 +25,20 @@ export const platformCommands: readonly CommandDefinition[] = [
       )
       .addSubcommand((subcommand) =>
         subcommand.setName('setupcheck').setDescription('Check this server setup.'),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand.setName('guide').setDescription('Show the recommended setup order.'),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName('refresh')
+          .setDescription('Refresh server profiles and member snapshots.')
+          .addBooleanOption((option) =>
+            option
+              .setName('network')
+              .setDescription('Refresh every server the bot can see.')
+              .setRequired(false),
+          ),
       ),
     requiredRole: 'GLOBAL_ADMIN',
     async execute(interaction, context) {
@@ -39,6 +53,63 @@ export const platformCommands: readonly CommandDefinition[] = [
           .setTimestamp();
 
         await replyPublic(interaction, { embeds: [embed] });
+        return;
+      }
+
+      if (subcommand === 'guide') {
+        const embed = new EmbedBuilder()
+          .setTitle('Recommended setup order')
+          .setColor(0x2f80ed)
+          .setDescription('Run these once per server unless noted.')
+          .addFields(
+            {
+              name: '1. Core network',
+              value:
+                '`/management set`, `/countries set`, `/staffroles set`, then `/platform refresh`',
+            },
+            {
+              name: '2. Channels',
+              value: '`/set logs category`, `/welcome set`, `/welcome goodbye`, `/ticket panel`',
+            },
+            {
+              name: '3. Community systems',
+              value: '`/application panel`, `/qotd post`, `/ai enable`, `/roblox bind`',
+            },
+            {
+              name: '4. Economy',
+              value:
+                '`/economy source_set`, `/economy interval`, `/economy profile`, `/economy shop`',
+            },
+            {
+              name: '5. Verify',
+              value: '`/platform setupcheck`, `/set logs show`, `/audit recent`, `/help`',
+            },
+          )
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
+        return;
+      }
+
+      if (subcommand === 'refresh') {
+        await deferPublic(interaction);
+
+        const refreshNetwork = interaction.options.getBoolean('network') ?? false;
+        const guilds =
+          refreshNetwork || !interaction.guild
+            ? [...context.client.guilds.cache.values()]
+            : [interaction.guild];
+        let snapshots = 0;
+
+        for (const guild of guilds) {
+          await context.services.analytics.registerGuild(guild, context.config.discord.mainGuildId);
+          await context.services.analytics.captureSnapshot(guild);
+          snapshots += 1;
+        }
+
+        await interaction.editReply(
+          `Refreshed ${snapshots} server snapshot(s). Country lists and stats are now updated.`,
+        );
         return;
       }
 

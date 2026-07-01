@@ -1,6 +1,7 @@
 import { aiCommands } from './aiCommands.js';
 import { analyticsCommands } from './analyticsCommands.js';
 import { applicationCommands } from './applicationCommands.js';
+import { auditCommands } from './auditCommands.js';
 import { communityCommands } from './communityCommands.js';
 import { economyCommands } from './economyCommands.js';
 import { globalModerationCommands } from './globalModerationCommands.js';
@@ -28,6 +29,7 @@ export const commands = [
   ...settingsCommands,
   ...operationsCommands,
   ...platformCommands,
+  ...auditCommands,
   ...applicationCommands,
   ...welcomeCommands,
   ...aiCommands,

@@ -3,6 +3,7 @@ import type { GuildMember, Message } from 'discord.js';
 import type { RedisClient } from '../database/redis.js';
 import { lockTextChannels } from '../utils/discord.js';
 import type { AuditLogService } from './auditLogService.js';
+import type { LogChannelService } from './logChannelService.js';
 import type { StaffService } from './staffService.js';
 
 const scamLinkPattern =
@@ -13,6 +14,7 @@ export class AntiRaidService {
     private readonly redis: RedisClient,
     private readonly auditLogs: AuditLogService,
     private readonly staff: StaffService,
+    private readonly logChannels: LogChannelService,
   ) {}
 
   public async inspectJoin(member: GuildMember): Promise<void> {
@@ -27,6 +29,20 @@ export class AntiRaidService {
       await member
         .timeout(30 * 60_000, 'Anti-raid protection: suspicious join pattern')
         .catch(() => undefined);
+      await this.logChannels.sendLog(member.guild, 'security', {
+        color: 0xf2c94c,
+        description: `<@${member.id}> was timed out by anti-raid join protection.`,
+        fields: [
+          { name: 'Join count', value: String(joinCount), inline: true },
+          { name: 'Bot joins', value: String(botJoinCount), inline: true },
+          {
+            name: 'Account age',
+            value: `${Math.floor(userAgeMs / 86_400_000)} day(s)`,
+            inline: true,
+          },
+        ],
+        title: 'Anti-raid join action',
+      });
     }
 
     if (joinCount >= 25) {
@@ -40,6 +56,15 @@ export class AntiRaidService {
         guildId: member.guild.id,
         metadata: { joinCount, lockedChannels },
         targetDiscordId: member.id,
+      });
+      await this.logChannels.sendLog(member.guild, 'security', {
+        color: 0xeb5757,
+        description: 'Emergency mode was triggered by mass joins.',
+        fields: [
+          { name: 'Join count', value: String(joinCount), inline: true },
+          { name: 'Locked channels', value: String(lockedChannels), inline: true },
+        ],
+        title: 'Anti-raid emergency mode',
       });
     }
   }
@@ -82,6 +107,16 @@ export class AntiRaidService {
           metadata: { automated: true },
           staffDiscordId: 'system',
           targetId: message.author.id,
+        }),
+        this.logChannels.sendLog(message.guild, 'security', {
+          color: 0xeb5757,
+          description: `<@${message.author.id}> was timed out by anti-raid message protection.`,
+          fields: [
+            { name: 'Spam count', value: String(spamCount), inline: true },
+            { name: 'Mentions', value: String(mentionCount), inline: true },
+            { name: 'Scam link', value: hasScamLink ? 'yes' : 'no', inline: true },
+          ],
+          title: 'Anti-raid message action',
         }),
       ]);
     }

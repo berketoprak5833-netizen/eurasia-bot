@@ -64,6 +64,19 @@ export const operationsCommands: readonly CommandDefinition[] = [
       )
       .addSubcommand((subcommand) =>
         subcommand
+          .setName('list')
+          .setDescription('List open tickets in this server.')
+          .addIntegerOption((option) =>
+            option
+              .setName('limit')
+              .setDescription('Number of tickets to show.')
+              .setMinValue(1)
+              .setMaxValue(25)
+              .setRequired(false),
+          ),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
           .setName('close')
           .setDescription('Close the ticket in the current channel.')
           .addStringOption((option) =>
@@ -145,6 +158,11 @@ export const operationsCommands: readonly CommandDefinition[] = [
         );
         const message = await channel.send({ embeds: [embed], components: [row] });
 
+        await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+          color: 0x2f80ed,
+          description: `<@${interaction.user.id}> sent a ticket panel in <#${channel.id}>.`,
+          title: 'Ticket panel sent',
+        });
         await replyEphemeral(interaction, `Ticket panel sent: ${message.url}`);
         return;
       }
@@ -169,6 +187,36 @@ export const operationsCommands: readonly CommandDefinition[] = [
           title: 'Ticket claimed',
         });
         await replyEphemeral(interaction, 'Ticket claimed.');
+        return;
+      }
+
+      if (subcommand === 'list') {
+        const tickets = await context.services.tickets.listOpenTickets({
+          guildId: interaction.guild.id,
+          limit: interaction.options.getInteger('limit') ?? 10,
+        });
+        const embed = new EmbedBuilder()
+          .setTitle('Open tickets')
+          .setColor(tickets.length === 0 ? 0x27ae60 : 0x2f80ed)
+          .setDescription(
+            tickets.length === 0
+              ? 'No open tickets in this server.'
+              : tickets
+                  .map(
+                    (ticket, index) =>
+                      `**#${index + 1}** ${
+                        ticket.channelId ? `<#${ticket.channelId}>` : '`missing channel`'
+                      } - ${ticket.status}\nOpened by <@${ticket.creatorDiscordId}>${
+                        ticket.claimedByDiscordId
+                          ? ` | Claimed by <@${ticket.claimedByDiscordId}>`
+                          : ''
+                      }\n${ticket.subject}`,
+                  )
+                  .join('\n\n'),
+          )
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
         return;
       }
 
@@ -237,6 +285,15 @@ export const operationsCommands: readonly CommandDefinition[] = [
           interaction,
           `Verification challenge: ${challenge.challenge}\nAttempt ID: ${challenge.id}`,
         );
+        await context.services.logChannels.sendLog(interaction.guild, 'verification', {
+          color: 0x2f80ed,
+          description: `<@${interaction.user.id}> started verification.`,
+          fields: [
+            { name: 'Attempt ID', value: challenge.id, inline: true },
+            { name: 'Country', value: countryCode ?? 'not selected', inline: true },
+          ],
+          title: 'Verification started',
+        });
         return;
       }
 
@@ -247,6 +304,18 @@ export const operationsCommands: readonly CommandDefinition[] = [
       });
 
       await replyEphemeral(interaction, passed ? 'Verification passed.' : 'Verification failed.');
+      await context.services.logChannels.sendLog(interaction.guild, 'verification', {
+        color: passed ? 0x27ae60 : 0xeb5757,
+        description: `<@${interaction.user.id}> ${passed ? 'passed' : 'failed'} verification.`,
+        fields: [
+          {
+            name: 'Attempt ID',
+            value: interaction.options.getString('attempt_id', true),
+            inline: true,
+          },
+        ],
+        title: passed ? 'Verification passed' : 'Verification failed',
+      });
     },
   },
   {
@@ -282,6 +351,19 @@ export const operationsCommands: readonly CommandDefinition[] = [
         sourceGuildId: interaction.guildId ?? 'unknown',
         userDiscordId: user.id,
       });
+      const guild = interaction.guild;
+
+      if (guild) {
+        await context.services.logChannels.sendLog(guild, 'roles', {
+          color: 0x9b51e0,
+          description: `<@${interaction.user.id}> synchronized ${interaction.options.getString(
+            'level',
+            true,
+          )} roles for <@${user.id}>.`,
+          fields: [{ name: 'Servers updated', value: String(synced), inline: true }],
+          title: 'Staff role sync completed',
+        });
+      }
 
       await replyPublic(interaction, `Role sync completed in ${synced} servers.`);
     },
@@ -309,6 +391,12 @@ export const operationsCommands: readonly CommandDefinition[] = [
       const backupId = await context.services.backups.createBackup({
         createdByDiscordId: interaction.user.id,
         guild: interaction.guild,
+      });
+      await context.services.logChannels.sendLog(interaction.guild, 'backups', {
+        color: 0x27ae60,
+        description: `<@${interaction.user.id}> created a server backup.`,
+        fields: [{ name: 'Backup ID', value: backupId, inline: true }],
+        title: 'Backup created',
       });
 
       await replyPublic(interaction, `Backup created: ${backupId}`);

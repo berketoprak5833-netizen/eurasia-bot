@@ -31,7 +31,7 @@ export async function validateCommandAccess(input: {
     );
 
     if (missing.length > 0) {
-      return 'You do not have the Discord permissions required for this command.';
+      return 'You do not have the Discord permissions required for this command. Check your Discord role permissions and run `/platform setupcheck`.';
     }
   }
 
@@ -39,7 +39,9 @@ export async function validateCommandAccess(input: {
     const allowed = await context.services.roleSync.assertMemberRole(member, command.requiredRole);
 
     if (!allowed) {
-      return `You need the ${command.requiredRole.replaceAll('_', ' ').toLowerCase()} network role for this command.`;
+      return `You need the ${command.requiredRole
+        .replaceAll('_', ' ')
+        .toLowerCase()} network role for this command. A global admin can fix this with \`/staffroles set\`.`;
     }
   }
 

@@ -1,4 +1,4 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { RoleLevel } from '../generated/prisma/enums.js';
 import type { CommandDefinition } from '../types/command.js';
@@ -64,7 +64,7 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
           level,
           roleId: role.id,
         });
-        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+        await context.services.logChannels.sendLog(interaction.guild, 'roles', {
           color: 0x2f80ed,
           description: `<@${interaction.user.id}> mapped <@&${role.id}> to ${level}.`,
           title: 'Staff role mapped',
@@ -80,7 +80,7 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
           guildId: interaction.guildId,
           roleId: role.id,
         });
-        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+        await context.services.logChannels.sendLog(interaction.guild, 'roles', {
           color: removed ? 0xf2c94c : 0x828282,
           description: removed
             ? `<@${interaction.user.id}> removed staff mapping for <@&${role.id}>.`
@@ -96,12 +96,17 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
       }
 
       const mappings = await context.services.roleSync.listRoleMappings(interaction.guildId);
-      await replyPublic(
-        interaction,
-        mappings.length === 0
-          ? 'No staff roles are configured yet.'
-          : mappings.map((mapping) => `${mapping.level}: <@&${mapping.roleId}>`).join('\n'),
-      );
+      const embed = new EmbedBuilder()
+        .setTitle('Staff role mappings')
+        .setColor(mappings.length === 0 ? 0xf2c94c : 0x9b51e0)
+        .setDescription(
+          mappings.length === 0
+            ? 'No staff roles are configured yet.'
+            : mappings.map((mapping) => `**${mapping.level}**: <@&${mapping.roleId}>`).join('\n'),
+        )
+        .setTimestamp();
+
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
 ];

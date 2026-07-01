@@ -230,20 +230,28 @@ export class TicketService {
     ]);
   }
 
-  public async listOpenTickets(limit = 50): Promise<
+  public async listOpenTickets(input?: {
+    readonly guildId?: string;
+    readonly limit?: number;
+  }): Promise<
     readonly {
       readonly id: string;
       readonly guildId: string;
+      readonly channelId: string | null;
       readonly subject: string;
       readonly creatorDiscordId: string;
+      readonly claimedByDiscordId: string | null;
       readonly status: string;
       readonly createdAt: Date;
     }[]
   > {
     return this.prisma.ticket.findMany({
       orderBy: { createdAt: 'desc' },
-      take: limit,
-      where: { status: { in: ['OPEN', 'CLAIMED'] } },
+      take: Math.min(Math.max(input?.limit ?? 10, 1), 25),
+      where: {
+        ...(input?.guildId ? { guildId: input.guildId } : {}),
+        status: { in: ['OPEN', 'CLAIMED'] },
+      },
     });
   }
 }

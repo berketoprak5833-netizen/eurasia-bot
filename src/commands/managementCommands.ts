@@ -1,4 +1,4 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 import type { CommandDefinition } from '../types/command.js';
 import { replyEphemeral, replyPublic } from '../utils/responses.js';
@@ -65,6 +65,14 @@ export const managementCommands: readonly CommandDefinition[] = [
             targetGuildId: guildId,
           },
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: enabled ? 0x27ae60 : 0xf2c94c,
+          description: `<@${interaction.user.id}> ${enabled ? 'enabled' : 'disabled'} **${
+            guild.name
+          }** as a management server.`,
+          fields: [{ name: 'Server ID', value: guildId, inline: true }],
+          title: enabled ? 'Management server enabled' : 'Management server disabled',
+        });
         await replyPublic(
           interaction,
           enabled
@@ -75,13 +83,22 @@ export const managementCommands: readonly CommandDefinition[] = [
       }
 
       const servers = await context.services.analytics.listManagementServers();
+      const embed = new EmbedBuilder()
+        .setTitle('Management servers')
+        .setColor(servers.length === 0 ? 0xf2c94c : 0x2f80ed)
+        .setDescription(
+          servers.length === 0
+            ? 'No management servers are configured yet.'
+            : servers
+                .map(
+                  (server, index) =>
+                    `**#${index + 1}** **${server.displayName}**\n\`${server.guildId}\``,
+                )
+                .join('\n\n'),
+        )
+        .setTimestamp();
 
-      await replyPublic(
-        interaction,
-        servers.length === 0
-          ? 'No management servers are configured yet.'
-          : servers.map((server) => `**${server.displayName}** - \`${server.guildId}\``).join('\n'),
-      );
+      await replyPublic(interaction, { embeds: [embed] });
     },
   },
 ];

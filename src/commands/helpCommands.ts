@@ -7,7 +7,7 @@ const commandGroups = [
   {
     name: 'Setup',
     value:
-      '`/platform status`, `/platform setupcheck`, `/set logs category`, `/staffroles`, `/countries`, `/management`, `/welcome`',
+      '`/platform guide`, `/platform setupcheck`, `/platform refresh`, `/set logs category`, `/set logs show`, `/staffroles`, `/countries`, `/management`, `/welcome`',
   },
   {
     name: 'Moderation',
@@ -15,7 +15,7 @@ const commandGroups = [
   },
   {
     name: 'Community',
-    value: '`/ticket`, `/application`, `/qotd`, `/verify`, `/roblox`, `/ai`',
+    value: '`/ticket panel`, `/ticket list`, `/application`, `/qotd`, `/verify`, `/roblox`, `/ai`',
   },
   {
     name: 'Analytics',
@@ -30,6 +30,10 @@ const commandGroups = [
   {
     name: 'Messaging',
     value: '`/say`, `/embed`, `/editmessage`, `/deletemessage`',
+  },
+  {
+    name: 'Admin Tools',
+    value: '`/audit recent`, `/backup create`, `/rolesync`, `/set logs channel`',
   },
 ] as const;
 
