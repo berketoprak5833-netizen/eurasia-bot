@@ -14,6 +14,7 @@ import { AuthService } from './authService.js';
 import { BackupService } from './backupService.js';
 import { EconomyService } from './economyService.js';
 import { GlobalModerationService } from './globalModerationService.js';
+import { LogChannelService } from './logChannelService.js';
 import { QotdService } from './qotdService.js';
 import { RoleSyncService } from './roleSyncService.js';
 import { RobloxService } from './robloxService.js';
@@ -34,6 +35,7 @@ export interface ServiceContainer {
   readonly auth: AuthService;
   readonly backups: BackupService;
   readonly economy: EconomyService;
+  readonly logChannels: LogChannelService;
   readonly moderation: GlobalModerationService;
   readonly qotd: QotdService;
   readonly rateLimiter: RateLimiter;
@@ -54,6 +56,7 @@ export function createServices(input: {
 }): ServiceContainer {
   const auditLogs = new AuditLogService(input.prisma);
   const staff = new StaffService(input.prisma);
+  const logChannels = new LogChannelService(input.prisma, auditLogs);
 
   return {
     analytics: new AnalyticsService(input.prisma),
@@ -66,6 +69,7 @@ export function createServices(input: {
     auth: new AuthService(input.config, input.redis, auditLogs),
     backups: new BackupService(input.prisma, auditLogs),
     economy: new EconomyService(input.prisma, auditLogs, staff, input.logger),
+    logChannels,
     moderation: new GlobalModerationService(input.prisma, auditLogs, staff),
     qotd: new QotdService(input.prisma, auditLogs, staff),
     rateLimiter: new RateLimiter(input.redis),

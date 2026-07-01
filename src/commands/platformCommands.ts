@@ -169,6 +169,7 @@ async function buildSetupChecks(
   const roleMappings = await context.services.roleSync.listRoleMappings(guildId);
   const welcomeConfig = await context.services.welcomes.getWelcomeConfig(guildId);
   const aiChannels = await context.services.ai.listChannels(guildId);
+  const logConfig = await context.services.logChannels.getConfig(guildId);
 
   checks.push(
     currentGuild
@@ -221,6 +222,20 @@ async function buildSetupChecks(
           details:
             'No country/main/management profile found. Use /countries set or /management set.',
           name: 'Server profile',
+          status: 'WARN',
+        },
+  );
+
+  checks.push(
+    logConfig
+      ? {
+          details: `${Object.keys(logConfig.channels).length} log channel(s) configured.`,
+          name: 'Log channels',
+          status: 'PASS',
+        }
+      : {
+          details: 'No log category configured. Use /set logs category.',
+          name: 'Log channels',
           status: 'WARN',
         },
   );

@@ -41,6 +41,20 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
         sourceGuildId: interaction.guildId ?? undefined,
         targetDiscordId: user.id,
       });
+      const guild = interaction.guild;
+
+      if (guild) {
+        await context.services.logChannels.sendLog(guild, 'moderation', {
+          color: 0xeb5757,
+          description: `<@${user.id}> was globally banned by <@${interaction.user.id}>.`,
+          fields: [
+            { name: 'Reason', value: reason },
+            { name: 'Enforced servers', value: String(result.enforcedGuilds), inline: true },
+            { name: 'Case ID', value: result.id, inline: true },
+          ],
+          title: 'Global ban created',
+        });
+      }
 
       await interaction.editReply(
         `Global ban created for <@${user.id}> (${result.id}) and enforced in ${result.enforcedGuilds} servers.`,
@@ -74,6 +88,19 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
         sourceGuildId: interaction.guildId ?? undefined,
         targetDiscordId: user.id,
       });
+      const guild = interaction.guild;
+
+      if (guild) {
+        await context.services.logChannels.sendLog(guild, 'moderation', {
+          color: 0x27ae60,
+          description: `<@${user.id}> was globally unbanned by <@${interaction.user.id}>.`,
+          fields: [
+            { name: 'Reason', value: reason },
+            { name: 'Servers updated', value: String(count), inline: true },
+          ],
+          title: 'Global ban lifted',
+        });
+      }
 
       await interaction.editReply(
         `Global ban lifted for <@${user.id}> and unenforced in ${count} servers.`,
@@ -110,6 +137,24 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
         sourceGuildId: interaction.guildId ?? undefined,
         targetDiscordId: user.id,
       });
+      const guild = interaction.guild;
+
+      if (guild) {
+        await context.services.logChannels.sendLog(guild, 'moderation', {
+          color: 0xf2c94c,
+          description: `<@${user.id}> was globally muted by <@${interaction.user.id}>.`,
+          fields: [
+            { name: 'Reason', value: interaction.options.getString('reason', true) },
+            {
+              name: 'Duration',
+              value: interaction.options.getString('duration', true),
+              inline: true,
+            },
+            { name: 'Case ID', value: result.id, inline: true },
+          ],
+          title: 'Global mute created',
+        });
+      }
 
       await interaction.editReply(
         `Global mute created for <@${user.id}> (${result.id}) and enforced in ${result.enforcedGuilds} servers.`,
@@ -139,6 +184,19 @@ export const globalModerationCommands: readonly CommandDefinition[] = [
         reason: interaction.options.getString('reason', true),
         targetDiscordId: user.id,
       });
+      const guild = interaction.guild;
+
+      if (guild) {
+        await context.services.logChannels.sendLog(guild, 'moderation', {
+          color: 0xf2c94c,
+          description: `<@${user.id}> was warned by <@${interaction.user.id}>.`,
+          fields: [
+            { name: 'Reason', value: interaction.options.getString('reason', true) },
+            { name: 'Warning ID', value: warningId, inline: true },
+          ],
+          title: 'Warning created',
+        });
+      }
 
       await replyPublic(interaction, `Warning created for <@${user.id}>: ${warningId}`);
     },

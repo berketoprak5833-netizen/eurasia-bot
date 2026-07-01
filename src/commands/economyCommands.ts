@@ -380,6 +380,21 @@ export const economyCommands: readonly CommandDefinition[] = [
           force,
           guildId: target.guildId,
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'economy', {
+          color: result.paid ? 0x27ae60 : 0xf2c94c,
+          description: result.paid
+            ? `**${target.name}** received ${formatMoney(result.amount)}.`
+            : `No payout was sent for **${target.name}**.`,
+          fields: [
+            { name: 'Balance after', value: formatMoney(result.balanceAfter), inline: true },
+            {
+              name: 'Next payout',
+              value: result.nextPayoutAt ? formatDiscordTime(result.nextPayoutAt) : 'not scheduled',
+              inline: true,
+            },
+          ],
+          title: result.paid ? 'Economy payout' : 'Economy payout skipped',
+        });
 
         await replyPublic(
           interaction,
@@ -411,6 +426,16 @@ export const economyCommands: readonly CommandDefinition[] = [
               purchase.totalCost,
             )}. Balance left: ${formatMoney(purchase.balanceAfter)}.`,
           );
+          await context.services.logChannels.sendLog(interaction.guild, 'economy', {
+            color: 0x2f80ed,
+            description: `**${target.name}** bought ${purchase.quantity}x **${purchase.itemName}**.`,
+            fields: [
+              { name: 'Cost', value: formatMoney(purchase.totalCost), inline: true },
+              { name: 'Balance after', value: formatMoney(purchase.balanceAfter), inline: true },
+              { name: 'Buyer', value: `<@${interaction.user.id}>`, inline: true },
+            ],
+            title: 'Economy purchase',
+          });
         } catch (error) {
           await replyEphemeral(
             interaction,
@@ -475,6 +500,20 @@ export const economyCommands: readonly CommandDefinition[] = [
             interaction,
             `Balance adjusted for **${target.name}**. New balance: ${formatMoney(balanceAfter)}.`,
           );
+          await context.services.logChannels.sendLog(interaction.guild, 'economy', {
+            color: 0x9b51e0,
+            description: `<@${interaction.user.id}> adjusted **${target.name}** balance.`,
+            fields: [
+              {
+                name: 'Amount',
+                value: formatMoney(interaction.options.getInteger('amount', true)),
+                inline: true,
+              },
+              { name: 'Balance after', value: formatMoney(balanceAfter), inline: true },
+              { name: 'Reason', value: interaction.options.getString('reason', true) },
+            ],
+            title: 'Economy balance adjusted',
+          });
         } catch (error) {
           await replyEphemeral(
             interaction,

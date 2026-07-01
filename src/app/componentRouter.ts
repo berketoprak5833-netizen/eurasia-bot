@@ -62,6 +62,11 @@ export async function handleButtonInteraction(
       guildId: interaction.guildId,
       staffDiscordId: interaction.user.id,
     });
+    await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+      color: 0x2f80ed,
+      description: `<@${interaction.user.id}> claimed <#${interaction.channelId}>.`,
+      title: 'Ticket claimed',
+    });
     await replyEphemeral(interaction, 'Ticket claimed.');
     return;
   }
@@ -142,6 +147,17 @@ export async function handleModalSubmit(
       subject: interaction.fields.getTextInputValue('subject'),
       ...(details ? { details } : {}),
     });
+    await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+      color: result.created ? 0x27ae60 : 0xf2c94c,
+      description: result.created
+        ? `<@${interaction.user.id}> opened <#${result.channelId}> from a ticket panel.`
+        : `<@${interaction.user.id}> tried to open a duplicate ticket from a panel.`,
+      fields: [
+        { name: 'Ticket', value: `<#${result.channelId}>`, inline: true },
+        { name: 'Ticket ID', value: result.ticketId, inline: true },
+      ],
+      title: result.created ? 'Ticket opened' : 'Duplicate ticket prevented',
+    });
 
     await replyEphemeral(
       interaction,
@@ -167,11 +183,18 @@ export async function handleModalSubmit(
       return;
     }
 
+    const closeReason = interaction.fields.getTextInputValue('reason');
     await context.services.tickets.closeTicket({
       channelId,
       closedByDiscordId: interaction.user.id,
       guild: interaction.guild,
-      reason: interaction.fields.getTextInputValue('reason'),
+      reason: closeReason,
+    });
+    await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+      color: 0xeb5757,
+      description: `<@${interaction.user.id}> closed ticket channel \`${channelId}\`.`,
+      fields: [{ name: 'Reason', value: closeReason }],
+      title: 'Ticket closed',
     });
     await replyEphemeral(interaction, 'Ticket closed.');
     return;

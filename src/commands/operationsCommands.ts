@@ -88,6 +88,17 @@ export const operationsCommands: readonly CommandDefinition[] = [
           guild: interaction.guild,
           subject: interaction.options.getString('subject', true),
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+          color: result.created ? 0x27ae60 : 0xf2c94c,
+          description: result.created
+            ? `<@${interaction.user.id}> opened <#${result.channelId}>.`
+            : `<@${interaction.user.id}> tried to open a duplicate ticket.`,
+          fields: [
+            { name: 'Ticket', value: `<#${result.channelId}>`, inline: true },
+            { name: 'Ticket ID', value: result.ticketId, inline: true },
+          ],
+          title: result.created ? 'Ticket opened' : 'Duplicate ticket prevented',
+        });
 
         await replyEphemeral(
           interaction,
@@ -152,15 +163,27 @@ export const operationsCommands: readonly CommandDefinition[] = [
           guildId: interaction.guild.id,
           staffDiscordId: interaction.user.id,
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+          color: 0x2f80ed,
+          description: `<@${interaction.user.id}> claimed <#${interaction.channelId}>.`,
+          title: 'Ticket claimed',
+        });
         await replyEphemeral(interaction, 'Ticket claimed.');
         return;
       }
 
+      const closeReason = interaction.options.getString('reason', true);
       await context.services.tickets.closeTicket({
         channelId: interaction.channelId,
         closedByDiscordId: interaction.user.id,
         guild: interaction.guild,
-        reason: interaction.options.getString('reason', true),
+        reason: closeReason,
+      });
+      await context.services.logChannels.sendLog(interaction.guild, 'tickets', {
+        color: 0xeb5757,
+        description: `<@${interaction.user.id}> closed ticket channel \`${interaction.channelId}\`.`,
+        fields: [{ name: 'Reason', value: closeReason }],
+        title: 'Ticket closed',
       });
       await replyEphemeral(interaction, 'Ticket closed.');
     },

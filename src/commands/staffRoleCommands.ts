@@ -64,6 +64,11 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
           level,
           roleId: role.id,
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: 0x2f80ed,
+          description: `<@${interaction.user.id}> mapped <@&${role.id}> to ${level}.`,
+          title: 'Staff role mapped',
+        });
         await replyPublic(interaction, `<@&${role.id}> is now mapped to ${level}.`);
         return;
       }
@@ -74,6 +79,13 @@ export const staffRoleCommands: readonly CommandDefinition[] = [
           configuredByDiscordId: interaction.user.id,
           guildId: interaction.guildId,
           roleId: role.id,
+        });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: removed ? 0xf2c94c : 0x828282,
+          description: removed
+            ? `<@${interaction.user.id}> removed staff mapping for <@&${role.id}>.`
+            : `<@${interaction.user.id}> tried to remove an unmapped staff role <@&${role.id}>.`,
+          title: removed ? 'Staff role unmapped' : 'Staff role mapping not found',
         });
 
         await replyPublic(

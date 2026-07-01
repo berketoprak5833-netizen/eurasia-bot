@@ -68,6 +68,15 @@ export const aiCommands: readonly CommandDefinition[] = [
           guildId: interaction.guildId,
           ...(persona ? { persona } : {}),
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'ai', {
+          color: 0x27ae60,
+          description: `<@${interaction.user.id}> enabled AI chat in <#${channel.id}>.`,
+          fields: [
+            { name: 'Provider', value: context.config.ai.provider, inline: true },
+            { name: 'Model', value: context.config.ai.model, inline: true },
+          ],
+          title: 'AI channel enabled',
+        });
         await replyPublic(
           interaction,
           context.services.ai.isReady()
@@ -84,6 +93,11 @@ export const aiCommands: readonly CommandDefinition[] = [
           channelId: channel.id,
           guildId: interaction.guildId,
           updatedByDiscordId: interaction.user.id,
+        });
+        await context.services.logChannels.sendLog(interaction.guild, 'ai', {
+          color: 0xeb5757,
+          description: `<@${interaction.user.id}> disabled AI chat in <#${channel.id}>.`,
+          title: 'AI channel disabled',
         });
         await replyPublic(interaction, `AI chat disabled in <#${channel.id}>.`);
         return;

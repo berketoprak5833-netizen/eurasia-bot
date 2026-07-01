@@ -5,6 +5,14 @@ import type { EventDefinition } from '../types/event.js';
 export const guildDeleteEvent: EventDefinition<Events.GuildDelete> = {
   name: Events.GuildDelete,
   async execute(context, guild) {
+    if ('channels' in guild) {
+      await context.services.logChannels.sendLog(guild, 'system', {
+        color: 0xeb5757,
+        description: `Bot left **${guild.name}**.`,
+        fields: [{ name: 'Guild ID', value: guild.id, inline: true }],
+        title: 'Bot left server',
+      });
+    }
     await context.prisma.server.updateMany({
       data: {
         isActive: false,

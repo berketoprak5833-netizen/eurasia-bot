@@ -91,6 +91,11 @@ export const welcomeCommands: readonly CommandDefinition[] = [
             type: 'welcome',
           },
         });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: 0x27ae60,
+          description: `<@${interaction.user.id}> set welcome messages to <#${channel.id}>.`,
+          title: 'Welcome channel configured',
+        });
         await replyPublic(interaction, `Welcome messages will go to <#${channel.id}>.`);
         return;
       }
@@ -119,6 +124,11 @@ export const welcomeCommands: readonly CommandDefinition[] = [
             channelId: channel.id,
             type: 'goodbye',
           },
+        });
+        await context.services.logChannels.sendLog(interaction.guild, 'system', {
+          color: 0xeb5757,
+          description: `<@${interaction.user.id}> set goodbye messages to <#${channel.id}>.`,
+          title: 'Goodbye channel configured',
         });
         await replyPublic(interaction, `Goodbye messages will go to <#${channel.id}>.`);
         return;
