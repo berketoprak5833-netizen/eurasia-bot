@@ -595,6 +595,38 @@ export class EconomyService {
     });
   }
 
+  public async getLeaderboard(
+    sortBy: 'balance' | 'earned' | 'spent' = 'balance',
+    limit = 10,
+  ): Promise<
+    readonly {
+      readonly balance: number;
+      readonly guildId: string;
+      readonly lifetimeEarned: number;
+      readonly lifetimeSpent: number;
+      readonly nextPayoutAt: Date | null;
+    }[]
+  > {
+    const orderBy =
+      sortBy === 'earned'
+        ? { lifetimeEarned: 'desc' as const }
+        : sortBy === 'spent'
+          ? { lifetimeSpent: 'desc' as const }
+          : { balance: 'desc' as const };
+
+    return this.prisma.economyAccount.findMany({
+      orderBy,
+      select: {
+        balance: true,
+        guildId: true,
+        lifetimeEarned: true,
+        lifetimeSpent: true,
+        nextPayoutAt: true,
+      },
+      take: limit,
+    });
+  }
+
   private async recordTransaction(input: {
     readonly actorDiscordId?: string;
     readonly amount: number;

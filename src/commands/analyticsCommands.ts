@@ -2,7 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.
 
 import type { CommandDefinition } from '../types/command.js';
 import { normalizeCountryCode } from '../utils/text.js';
-import { replyEphemeral, replyPublic } from '../utils/responses.js';
+import { deferPublic, replyEphemeral, replyPublic } from '../utils/responses.js';
 
 export const analyticsCommands: readonly CommandDefinition[] = [
   {
@@ -105,15 +105,16 @@ export const analyticsCommands: readonly CommandDefinition[] = [
         countryName = currentServer?.displayName ?? interaction.guild.name;
       }
 
+      await deferPublic(interaction);
+
       const missing = await context.services.analytics
-        .findMissingMembers(context.client, countryGuildId, mainGuildId)
+        .findMissingMembersDetailed(context.client, countryGuildId, mainGuildId)
         .catch(async (error: unknown) => {
           context.logger.warn(
             { error, countryGuildId, mainGuildId },
             'Failed to find missing country members',
           );
-          await replyEphemeral(
-            interaction,
+          await interaction.editReply(
             'I could not read the member lists. Make sure the bot is in both servers and Server Members Intent is enabled.',
           );
           return undefined;
@@ -123,15 +124,36 @@ export const analyticsCommands: readonly CommandDefinition[] = [
         return;
       }
 
-      await replyPublic(
-        interaction,
-        missing.length === 0
-          ? `No missing members found for **${countryName}**.`
-          : `Missing from main server for **${countryName}** (${missing.length}): ${missing
-              .slice(0, 30)
-              .map((id) => `<@${id}>`)
-              .join(', ')}${missing.length > 30 ? `\nAnd ${missing.length - 30} more.` : ''}`,
-      );
+      const embed = new EmbedBuilder()
+        .setTitle(`Missing members: ${countryName}`)
+        .setColor(missing.length === 0 ? 0x27ae60 : 0xf2c94c)
+        .setDescription(
+          missing.length === 0
+            ? 'Every non-bot member from this country server is also in the main server.'
+            : missing
+                .slice(0, 20)
+                .map(
+                  (member, index) =>
+                    `**#${index + 1}** <@${member.discordId}> - ${member.displayName}\nJoined country: ${
+                      member.countryJoinedAt ? formatDiscordTime(member.countryJoinedAt) : 'unknown'
+                    } | Account: ${formatDiscordTime(member.accountCreatedAt)}`,
+                )
+                .join('\n'),
+        )
+        .addFields(
+          { name: 'Missing total', value: String(missing.length), inline: true },
+          { name: 'Shown', value: String(Math.min(missing.length, 20)), inline: true },
+          { name: 'Main server', value: `\`${mainGuildId}\``, inline: true },
+        )
+        .setFooter({
+          text:
+            missing.length > 20
+              ? `${missing.length - 20} more missing members not shown.`
+              : 'Sorted by oldest country-server join date.',
+        })
+        .setTimestamp();
+
+      await interaction.editReply({ embeds: [embed] });
     },
   },
   {
@@ -155,3 +177,7 @@ export const analyticsCommands: readonly CommandDefinition[] = [
     },
   },
 ];
+
+function formatDiscordTime(date: Date): string {
+  return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
+}

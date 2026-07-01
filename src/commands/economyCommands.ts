@@ -108,6 +108,22 @@ export const economyCommands: readonly CommandDefinition[] = [
       )
       .addSubcommand((subcommand) =>
         subcommand
+          .setName('leaderboard')
+          .setDescription('Show the country economy leaderboard.')
+          .addStringOption((option) =>
+            option
+              .setName('sort')
+              .setDescription('Leaderboard sort.')
+              .setRequired(false)
+              .addChoices(
+                { name: 'Balance', value: 'balance' },
+                { name: 'Lifetime earned', value: 'earned' },
+                { name: 'Lifetime spent', value: 'spent' },
+              ),
+          ),
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
           .setName('buy')
           .setDescription('Buy an upgrade for a country.')
           .addStringOption((option) =>
@@ -190,6 +206,47 @@ export const economyCommands: readonly CommandDefinition[] = [
               name: `${item.name} - ${formatMoney(item.price)}`,
               value: `${item.category} | Max ${item.maxQuantity}\n${item.description}`,
             })),
+          )
+          .setTimestamp();
+
+        await replyPublic(interaction, { embeds: [embed] });
+        return;
+      }
+
+      if (subcommand === 'leaderboard') {
+        const sort = (interaction.options.getString('sort') ?? 'balance') as
+          | 'balance'
+          | 'earned'
+          | 'spent';
+        const [leaderboard, countries] = await Promise.all([
+          context.services.economy.getLeaderboard(sort, 10),
+          context.services.analytics.listCountryServers(),
+        ]);
+        const countryNames = new Map(
+          countries.map((country) => [country.guildId, country.displayName]),
+        );
+        const embed = new EmbedBuilder()
+          .setTitle(`Country Economy Leaderboard - ${formatSort(sort)}`)
+          .setColor(0x27ae60)
+          .setDescription(
+            leaderboard.length === 0
+              ? 'No country economy accounts exist yet.'
+              : leaderboard
+                  .map((entry, index) => {
+                    const value =
+                      sort === 'earned'
+                        ? entry.lifetimeEarned
+                        : sort === 'spent'
+                          ? entry.lifetimeSpent
+                          : entry.balance;
+
+                    return `**#${index + 1}** ${
+                      countryNames.get(entry.guildId) ?? entry.guildId
+                    }\n${formatMoney(value)} | Balance ${formatMoney(entry.balance)}${
+                      entry.nextPayoutAt ? ` | Next ${formatDiscordTime(entry.nextPayoutAt)}` : ''
+                    }`;
+                  })
+                  .join('\n'),
           )
           .setTimestamp();
 
@@ -494,6 +551,18 @@ async function resolveEconomyTarget(
 
 function formatMoney(amount: number): string {
   return `${amount.toLocaleString('en-US')} credits`;
+}
+
+function formatSort(sort: 'balance' | 'earned' | 'spent'): string {
+  if (sort === 'earned') {
+    return 'Lifetime Earned';
+  }
+
+  if (sort === 'spent') {
+    return 'Lifetime Spent';
+  }
+
+  return 'Balance';
 }
 
 function formatDiscordTime(date: Date): string {

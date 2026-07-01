@@ -333,6 +333,24 @@ export class AnalyticsService {
     countryGuildId: string,
     mainGuildId: string,
   ): Promise<string[]> {
+    const detailed = await this.findMissingMembersDetailed(client, countryGuildId, mainGuildId);
+
+    return detailed.map((member) => member.discordId);
+  }
+
+  public async findMissingMembersDetailed(
+    client: Client,
+    countryGuildId: string,
+    mainGuildId: string,
+  ): Promise<
+    readonly {
+      readonly accountCreatedAt: Date;
+      readonly countryJoinedAt: Date | null;
+      readonly discordId: string;
+      readonly displayName: string;
+      readonly username: string;
+    }[]
+  > {
     const [countryGuild, mainGuild] = await Promise.all([
       client.guilds.fetch(countryGuildId),
       client.guilds.fetch(mainGuildId),
@@ -345,7 +363,22 @@ export class AnalyticsService {
 
     return countryMembers
       .filter((member) => !member.user.bot && !mainMembers.has(member.id))
-      .map((member) => member.id);
+      .map((member) => ({
+        accountCreatedAt: member.user.createdAt,
+        countryJoinedAt: member.joinedAt,
+        discordId: member.id,
+        displayName: member.displayName,
+        username: member.user.username,
+      }))
+      .sort((a, b) => {
+        const joinedDelta =
+          (a.countryJoinedAt?.getTime() ?? Number.MAX_SAFE_INTEGER) -
+          (b.countryJoinedAt?.getTime() ?? Number.MAX_SAFE_INTEGER);
+
+        return joinedDelta !== 0
+          ? joinedDelta
+          : a.accountCreatedAt.getTime() - b.accountCreatedAt.getTime();
+      });
   }
 
   public async getNetworkStats(client: Client): Promise<{

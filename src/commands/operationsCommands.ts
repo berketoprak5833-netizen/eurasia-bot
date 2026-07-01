@@ -89,7 +89,12 @@ export const operationsCommands: readonly CommandDefinition[] = [
           subject: interaction.options.getString('subject', true),
         });
 
-        await replyPublic(interaction, `Ticket opened: <#${result.channelId}>`);
+        await replyEphemeral(
+          interaction,
+          result.created
+            ? `Ticket opened: <#${result.channelId}>`
+            : `You already have an open ticket: <#${result.channelId}>`,
+        );
         return;
       }
 
@@ -129,7 +134,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
         );
         const message = await channel.send({ embeds: [embed], components: [row] });
 
-        await replyPublic(interaction, `Ticket panel sent: ${message.url}`);
+        await replyEphemeral(interaction, `Ticket panel sent: ${message.url}`);
         return;
       }
 
@@ -147,7 +152,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
           guildId: interaction.guild.id,
           staffDiscordId: interaction.user.id,
         });
-        await replyPublic(interaction, 'Ticket claimed.');
+        await replyEphemeral(interaction, 'Ticket claimed.');
         return;
       }
 
@@ -157,7 +162,7 @@ export const operationsCommands: readonly CommandDefinition[] = [
         guild: interaction.guild,
         reason: interaction.options.getString('reason', true),
       });
-      await replyPublic(interaction, 'Ticket closed.');
+      await replyEphemeral(interaction, 'Ticket closed.');
     },
   },
   {

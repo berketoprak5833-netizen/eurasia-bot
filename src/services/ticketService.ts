@@ -26,7 +26,58 @@ export class TicketService {
     readonly guild: Guild;
     readonly subject: string;
     readonly details?: string;
-  }): Promise<{ readonly channelId: string; readonly ticketId: string }> {
+  }): Promise<{
+    readonly channelId: string;
+    readonly created: boolean;
+    readonly ticketId: string;
+  }> {
+    const existingTicket = await this.prisma.ticket.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        channelId: true,
+        id: true,
+      },
+      where: {
+        creatorDiscordId: input.creatorDiscordId,
+        guildId: input.guild.id,
+        status: { in: ['OPEN', 'CLAIMED'] },
+      },
+    });
+
+    if (existingTicket) {
+      if (!existingTicket.channelId) {
+        await this.prisma.ticket.update({
+          data: {
+            closedAt: new Date(),
+            closedReason: 'Ticket channel was missing; stale ticket auto-closed.',
+            status: 'CLOSED',
+          },
+          where: { id: existingTicket.id },
+        });
+      } else {
+        const existingChannel = await input.guild.channels
+          .fetch(existingTicket.channelId)
+          .catch(() => null);
+
+        if (existingChannel) {
+          return {
+            channelId: existingTicket.channelId,
+            created: false,
+            ticketId: existingTicket.id,
+          };
+        }
+
+        await this.prisma.ticket.update({
+          data: {
+            closedAt: new Date(),
+            closedReason: 'Ticket channel was missing; stale ticket auto-closed.',
+            status: 'CLOSED',
+          },
+          where: { id: existingTicket.id },
+        });
+      }
+    }
+
     const staffRoleIds = await this.prisma.roleSyncMapping.findMany({
       select: { roleId: true },
       where: { guildId: input.guild.id },
@@ -55,8 +106,9 @@ export class TicketService {
       })),
     ];
 
+    const member = await input.guild.members.fetch(input.creatorDiscordId).catch(() => undefined);
     const channel = await input.guild.channels.create({
-      name: `ticket-${input.creatorDiscordId.slice(-6)}`,
+      name: makeTicketChannelName(member?.displayName ?? input.creatorDiscordId),
       permissionOverwrites,
       topic: `Ticket opened by ${input.creatorDiscordId}: ${input.subject}`,
       type: ChannelType.GuildText,
@@ -75,7 +127,10 @@ export class TicketService {
       .setTitle(input.subject)
       .setDescription(input.details ?? 'A staff member will be with you soon.')
       .setColor(0x2f80ed)
-      .addFields({ name: 'Opened by', value: `<@${input.creatorDiscordId}>`, inline: true })
+      .addFields(
+        { name: 'Opened by', value: `<@${input.creatorDiscordId}>`, inline: true },
+        { name: 'Status', value: 'Open', inline: true },
+      )
       .setFooter({ text: `Ticket ID: ${ticket.id}` })
       .setTimestamp();
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -104,7 +159,7 @@ export class TicketService {
       targetDiscordId: input.creatorDiscordId,
     });
 
-    return { channelId: channel.id, ticketId: ticket.id };
+    return { channelId: channel.id, created: true, ticketId: ticket.id };
   }
 
   public async claimTicket(input: {
@@ -191,4 +246,14 @@ export class TicketService {
       where: { status: { in: ['OPEN', 'CLAIMED'] } },
     });
   }
+}
+
+function makeTicketChannelName(displayName: string): string {
+  const safeName = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24);
+
+  return `ticket-${safeName || 'member'}`;
 }
