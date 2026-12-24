@@ -160,7 +160,7 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
   const hasUpstashRest = Boolean(parsed.UPSTASH_REDIS_REST_URL && parsed.UPSTASH_REDIS_REST_TOKEN);
 
   if (!databaseUrl) {
-    throw new Error('Missing PostgreSQL URL. Set DATABASE_URL in Railway app service variables.');
+    throw new Error('Missing PostgreSQL URL. Set DATABASE_URL to the PostgreSQL connection URL.');
   }
 
   if (!redisUrl && !hasUpstashRest) {
@@ -170,10 +170,12 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): AppCon
   }
 
   if (
-    parsed.NODE_ENV === 'production' &&
-    (databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1'))
+    source.RAILWAY_ENVIRONMENT_ID &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(databaseUrl).hostname)
   ) {
-    throw new Error('DATABASE_URL points to localhost. Use the Railway PostgreSQL URL instead.');
+    throw new Error(
+      'DATABASE_URL points to the bot container. Set it to the PostgreSQL service URL.',
+    );
   }
 
   if (parsed.ENABLE_DASHBOARD) {

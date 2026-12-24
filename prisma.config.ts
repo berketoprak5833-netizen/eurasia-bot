@@ -13,16 +13,17 @@ const databaseUrlCandidates = [
 ].filter((value): value is string => Boolean(value));
 
 function getDatabaseUrl(): string {
-  const isMigrationCommand = process.argv.some((argument) => argument.includes('migrate'));
+  const isMigrationCommand = process.argv.some((argument) => argument === 'migrate');
   const databaseUrl = databaseUrlCandidates[0];
 
   if (databaseUrl) {
     if (
       isMigrationCommand &&
-      (databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1'))
+      process.env.RAILWAY_ENVIRONMENT_ID &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(new URL(databaseUrl).hostname)
     ) {
       throw new Error(
-        'DATABASE_URL points to localhost. In Railway, set DATABASE_URL to the PostgreSQL service reference, for example ${{Postgres.DATABASE_URL}}.',
+        'DATABASE_URL points to the bot container. Set it to the PostgreSQL service URL.',
       );
     }
 
@@ -30,9 +31,7 @@ function getDatabaseUrl(): string {
   }
 
   if (isMigrationCommand || process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'DATABASE_URL is missing. In Railway, add PostgreSQL and set DATABASE_URL to the PostgreSQL DATABASE_URL reference variable.',
-    );
+    throw new Error('DATABASE_URL is missing. Set it to the PostgreSQL connection URL.');
   }
 
   return localDatabaseUrl;

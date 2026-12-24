@@ -11,7 +11,7 @@
     "dev": "tsx watch src/main.ts",
     "api:dev": "tsx watch src/main.ts",
     "db:generate": "prisma generate",
-    "db:migrate": "node scripts/require-database-url.mjs && prisma migrate deploy",
+    "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
     "commands:register": "tsx scripts/register-commands.ts",
     "commands:register:prod": "node dist/scripts/register-commands.js",
