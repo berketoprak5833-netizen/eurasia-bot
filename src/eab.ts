@@ -58,7 +58,7 @@ export function attachEab(app: Express, client: Client, redis: RedisClient) {
       }
       const changes = await Promise.all(nations.map(async (n) => {
         const raw = await redis.get(key(n));
-        return raw ? JSON.parse(raw) : null;
+        return typeof raw === 'string' ? JSON.parse(raw) : raw;
       }));
       res.json({ changes: changes.filter(Boolean) });
     } catch {
