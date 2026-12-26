@@ -1,3 +1,5 @@
+import { attachEab } from '../eab.js';
+import type { RedisClient } from '../database/redis.js';
 import { createServer } from 'node:http';
 
 import cookieParser from 'cookie-parser';
@@ -13,6 +15,7 @@ import { attachDashboardRoutes } from '../dashboard/routes.js';
 import { attachApiRoutes } from './routes.js';
 
 export interface ApiServerDependencies {
+  readonly redis: RedisClient;
   readonly client: Client;
   readonly config: AppConfig;
   readonly logger: Logger;
@@ -42,6 +45,7 @@ export function createApiServer(dependencies: ApiServerDependencies): ApiServer 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false }));
 
+  attachEab(app, dependencies.client, dependencies.redis);
   attachApiRoutes(app, dependencies);
   attachDashboardRoutes(app, dependencies);
 
