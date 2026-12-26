@@ -46,8 +46,10 @@ export function createApiServer(dependencies: ApiServerDependencies): ApiServer 
   app.use(express.urlencoded({ extended: false }));
 
   attachEab(app, dependencies.client, dependencies.redis);
-  attachApiRoutes(app, dependencies);
-  attachDashboardRoutes(app, dependencies);
+  if (dependencies.config.dashboard.enabled) {
+    attachApiRoutes(app, dependencies);
+    attachDashboardRoutes(app, dependencies);
+  }
 
   return {
     app,
