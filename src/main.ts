@@ -59,7 +59,7 @@ const processes: ManagedProcess[] = [
 ];
 
 if (config.dashboard.enabled) {
-  processes.push(createApiServer({ client: bot.client, config, logger, services }));
+  processes.push(createApiServer({ client: bot.client, redis, config, logger, services }));
 }
 
 registerProcessLifecycle(processes, logger);
