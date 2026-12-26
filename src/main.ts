@@ -58,7 +58,7 @@ const processes: ManagedProcess[] = [
   { name: 'bot', start: () => bot.start(), stop: () => bot.stop() },
 ];
 
-if (config.dashboard.enabled) {
+if (config.dashboard.enabled || process.env.EAB_BRIDGE_ENABLED === 'true') {
   processes.push(createApiServer({ client: bot.client, redis, config, logger, services }));
 }
 
