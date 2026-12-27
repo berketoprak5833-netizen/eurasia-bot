@@ -45,8 +45,8 @@ const processes = [
     },
     { name: 'bot', start: () => bot.start(), stop: () => bot.stop() },
 ];
-if (config.dashboard.enabled) {
-    processes.push(createApiServer({ client: bot.client, config, logger, services }));
+if (config.dashboard.enabled || process.env.EAB_BRIDGE_ENABLED === 'true') {
+    processes.push(createApiServer({ client: bot.client, redis, config, logger, services }));
 }
 registerProcessLifecycle(processes, logger);
 void startProcesses(processes, logger).catch((error) => {
@@ -58,4 +58,3 @@ void startProcesses(processes, logger).catch((error) => {
     }, 'Application startup failed');
     process.exitCode = 1;
 });
-//# sourceMappingURL=main.js.map

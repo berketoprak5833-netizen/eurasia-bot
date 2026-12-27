@@ -1,3 +1,4 @@
+import { treasuryCommand, weatherCommand } from '../eab.js';
 import { aiCommands } from './aiCommands.js';
 import { analyticsCommands } from './analyticsCommands.js';
 import { applicationCommands } from './applicationCommands.js';
@@ -33,5 +34,6 @@ export const commands = [
     ...welcomeCommands,
     ...aiCommands,
     ...robloxCommands,
+    treasuryCommand,
+    weatherCommand,
 ];
-//# sourceMappingURL=index.js.map
