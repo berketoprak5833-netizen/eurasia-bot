@@ -1,4 +1,4 @@
-import { treasuryCommand } from '../eab.js';
+import { treasuryCommand, weatherCommand } from '../eab.js';
 import { aiCommands } from './aiCommands.js';
 import { analyticsCommands } from './analyticsCommands.js';
 import { applicationCommands } from './applicationCommands.js';
@@ -36,4 +36,5 @@ export const commands = [
   ...aiCommands,
   ...robloxCommands,
   treasuryCommand,
+  weatherCommand,
 ] as const;
