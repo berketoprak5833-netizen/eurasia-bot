@@ -19,7 +19,7 @@ export const treasuryCommand: CommandDefinition = {
     .addIntegerOption((o) => o.setName('balance').setDescription('New total, not a payment')
       .setRequired(true).setMinValue(0).setMaxValue(1000000000)),
   async execute(i, ctx) {
-    if (!i.guildId || i.guildId !== process.env.EAB_GUILD_ID ||
+    if (process.env.EAB_BRIDGE_ENABLED !== 'true' || !i.guildId || i.guildId !== process.env.EAB_GUILD_ID ||
         i.user.id !== process.env.EAB_OWNER_ID || (process.env.EAB_BRIDGE_KEY?.length ?? 0) < 32) {
       await replyEphemeral(i, 'Treasury access denied or bridge disabled.');
       return;
@@ -34,11 +34,36 @@ export const treasuryCommand: CommandDefinition = {
   },
 };
 
+const weatherKey = 'eab:9622494262:weather';
+const skies = ['Sunny', 'Overcast', 'Cloudy', 'Rain', 'Thunder', 'Snow', 'Hail', 'Sunny_Raining'];
+export const weatherCommand: CommandDefinition = {
+  category: 'roblox',
+  cooldownSeconds: 10,
+  data: new SlashCommandBuilder()
+    .setName('eab-weather')
+    .setDescription('Change the weather in connected EurAsia Borders servers. Owner only.')
+    .addStringOption((o) => o.setName('weather').setDescription('Weather preset').setRequired(true)
+      .addChoices(...skies.map((name) => ({ name, value: name })))),
+  async execute(i, ctx) {
+    if (!i.guildId || i.guildId !== process.env.EAB_GUILD_ID || i.user.id !== process.env.EAB_OWNER_ID ||
+        process.env.EAB_BRIDGE_ENABLED !== 'true' || (process.env.EAB_BRIDGE_KEY?.length ?? 0) < 32) {
+      await replyEphemeral(i, 'Weather access denied or bridge disabled.');
+      return;
+    }
+    const name = i.options.getString('weather', true);
+    if (!skies.includes(name)) return;
+    const event = { name, at: Date.now(), actor: i.user.id };
+    await ctx.redis.set(weatherKey, JSON.stringify(event), 'EX', 120);
+    ctx.logger.info(event, 'EAB weather requested');
+    await replyEphemeral(i, 'Queued for two minutes. Check the game audit for confirmation.');
+  },
+};
+
 export function attachEab(app: Express, client: Client, redis: RedisClient) {
   app.post('/api/eab/sync', async (req, res) => {
     const secret = Buffer.from(process.env.EAB_BRIDGE_KEY ?? '');
     const token = Buffer.from(req.get('x-eab-key') ?? '');
-    if (secret.length < 32 || secret.length !== token.length || !timingSafeEqual(secret, token)) {
+    if (process.env.EAB_BRIDGE_ENABLED !== 'true' || secret.length < 32 || secret.length !== token.length || !timingSafeEqual(secret, token)) {
       res.sendStatus(403);
       return;
     }
@@ -60,7 +85,9 @@ export function attachEab(app: Express, client: Client, redis: RedisClient) {
         const raw = await redis.get(key(n));
         return typeof raw === 'string' ? JSON.parse(raw) : raw;
       }));
-      res.json({ changes: changes.filter(Boolean) });
+      const value = await redis.get(weatherKey);
+      const weather = typeof value === 'string' ? JSON.parse(value) : value;
+      res.json({ changes: changes.filter(Boolean), weather });
     } catch {
       res.sendStatus(503);
     }
